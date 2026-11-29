@@ -522,6 +522,30 @@ def test_pc_interpreter_without_rom():
         assert m.basic is not None and m.basic.notice is None
 
 
+@pytest.mark.skipif(not os.path.exists(DUMP), reason="PC-インタープリタのダンプがない")
+def test_oil_line_without_rom():
+    """ROMなしのBASICで、PC-インタープリタのゲームOIL LINE(pc1251/oil.bas)が動く。題名で
+    キーを押すと始まり、何もしなければ石油が尽きてGAME OVERになり、BASICに戻って得点を出す"""
+    from basic_diff import basic_machine, play
+    from test_norom_basic import _program
+
+    from sc61box import programs
+
+    prog = programs.find("oil", "1251")
+    assert prog is not None and not prog.errors
+    m = basic_machine("1251")
+    for addr, data in prog.blocks:
+        m.mem[addr : addr + len(data)] = data
+    lines = [x for x in prog.basic.splitlines() if x[:1].isdigit()]
+    acts = ["RUN 900\n", ("wait", 1), None, ["1"]] + [("wait", 5), None] * 40
+    shown = " / ".join(r.lcd.strip() for r in play(m, _program(lines, acts)))
+    at = 0
+    for w in ("OIL LINE", "GAME OVER", "SCORE0. HI0."):
+        at = shown.find(w, at)
+        assert at >= 0, (w, shown)
+    assert m.basic is not None and m.basic.notice is None
+
+
 @pytest.mark.skipif(not HAVE_ROM or not os.path.exists(DUMP), reason="ROMかダンプがない")
 @pytest.mark.parametrize(
     ("lines", "acts"),

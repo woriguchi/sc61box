@@ -352,3 +352,21 @@ def test_open_checks_password_with_rom(model, refused):
         assert found == ("プログラムがパスワードで保護されています", 8)
     else:
         assert found is None
+
+
+def test_bundled_pad_lines_are_read():
+    """同梱の見本の# pad:の行は、どの語も入力の名前とその機種のキーの名前として読める"""
+    import os
+
+    from sc61box import gamepad, programs
+
+    here = os.path.join(os.path.dirname(__file__), "..", "programs")
+    padded = [p for p in programs.scan([here]) if p.pad]
+    assert {"break", "oil", "race3d", "snake"} <= {p.name for p in padded}
+    for p in padded:
+        assert p.pad is not None
+        models = [m for m in p.model.replace(" ", ",").split(",") if m] or ["1251"]
+        for model in models:
+            family = "1350" if model == "1350" else "1251"
+            _map, bad = gamepad.PadMap.parse(p.pad, "", gamepad.key_names(family))
+            assert not bad, (p.paths[0], bad)

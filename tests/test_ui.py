@@ -383,6 +383,31 @@ def test_keys_during_program_are_held_together(model):
     app.close()
 
 
+def test_symbol_key_is_held_until_released():
+    """1つのキーで打てる記号(TEXTINPUTで届く)も、パソコンのキーを離すまで本体のキーを押しておく。
+    SHIFTの要る記号は、これまでどおり打鍵にする"""
+    m = (app := make_app()).m
+    _running(app)
+
+    def press(key, text, mod=0):
+        app.handle(pygame.event.Event(pygame.KEYDOWN, key=key, mod=mod, unicode=text))
+        app.handle(pygame.event.Event(pygame.TEXTINPUT, text=text))
+
+    press(pygame.K_PERIOD, ".")
+    assert "." in m.held
+    for _ in range(10):  # 1回押しの長さ(約0.1秒)より長く押し続ける
+        app.frame()
+    assert "." in m.held
+    app.handle(pygame.event.Event(pygame.KEYUP, key=pygame.K_PERIOD, mod=0))
+    app.frame()
+    assert "." not in m.held
+    press(pygame.K_9, "(", pygame.KMOD_SHIFT)  # SHIFTとDOWNの打鍵になる
+    first = app.typer.queue[0]
+    assert isinstance(first, list) and first[0] == app.typer.LIVE and first[2:] == ["SHIFT"]
+    assert not app.text_held
+    app.close()
+
+
 def test_short_tap_during_program_is_held_long_enough():
     """プログラムが動いているあいだに短く押したキーも、DIRECT_MINのあいだは押しておき、
     それより長く押したキーは離した時点で離す"""

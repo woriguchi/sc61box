@@ -299,3 +299,31 @@ def test_call_past_basic_return_after_restore(code, typed, lines, expect):
     again.mem[0x6900] = 1
     again.run(CLOCK)
     assert expect in lcd_text(again), lcd_text(again)
+
+
+def test_bundled_race_without_rom():
+    """同梱の擬似3Dレースは、ROMなしのBASICから16KBのカードで走り、BRKでBASICに戻る"""
+    from helpers import make_app
+
+    app = make_app(model="1350", card=16, norom=True, program="race3d", run=True, frames=10)
+    m = app.m
+    assert m.basic is not None
+    for _ in range(600):  # 起動を待って読み込み、RUNを打ってCALLに入るまで
+        app.frame()
+        if app.pending is None and not app.typer.busy and m.basic.where == "call-run":
+            break
+    assert app.pad_prog is not None and app.pad_prog.name == "race3d"
+    assert app.pad_map.get("a") == "UP" and app.pad_map.get("back") == "BRK"
+    m.held = {"UP"}
+    for _ in range(150):
+        app.frame()
+    assert m.basic.where == "call-run" and m.basic.stalled is None
+    assert m.mem[0x4D72] == 1 and m.mem[0x4D80] > 0  # 計測線を越えて加速している
+    m.held = set()
+    m.brk = True
+    for _ in range(20):
+        app.frame()
+    m.brk = False
+    for _ in range(60):
+        app.frame()
+    assert m.basic.where == "idle"

@@ -234,6 +234,23 @@ def test_web_build_uses_only_public_files(tmp_path):
     assert files and not [f for f in files if f.startswith("pyodide/")]  # CDNのPyodideは持たない
 
 
+def test_web_build_places_short_links(tmp_path):
+    """LINKSの短いURLには、転送先へすぐ移るページを置く。転送先は版のタグで固定したGitHubの
+    ファイルで、同梱のプログラムがある"""
+    import re
+
+    build = _web_build()
+    build.build(str(tmp_path), cdn=True)
+    root = os.path.join(os.path.dirname(__file__), "..")
+    assert "pin/oil" in build.LINKS
+    for path, url in build.LINKS.items():
+        m = re.fullmatch(r"https://github\.com/woriguchi/sc61box/blob/v[0-9.]+/(.+)", url)
+        assert m is not None, url
+        assert os.path.exists(os.path.join(root, m.group(1))), url
+        page = (tmp_path / path / "index.html").read_text(encoding="utf-8")
+        assert f'content="0; url={url}"' in page and f'href="{url}"' in page
+
+
 def _worker_files(out) -> list[str]:
     """組み立てたsw.jsが持っておくファイル"""
     import json

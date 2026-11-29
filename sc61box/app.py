@@ -479,6 +479,11 @@ class App:
         self.ram_file = ram_file(model, card, norom)
         self.state_file = state_file(model, card, norom)
         self.typer = Typer(self.m, self.set_mode)
+        # 本体のキーにならなかったパソコンのキー(記号のキー)。
+        # 続いて届く打った字(TEXTINPUT)と組にする
+        self.text_key: int | None = None
+        # 1つのキーで打てる記号を押し続けているパソコンのキーと、その本体のキー
+        self.text_held: dict[int, str] = {}
         self.typer.on_write = self.write_dump
         self.fast = False  # 読み込み中は時計に合わせず全速で動かす
         self.menu: ProgramMenu | None = None
@@ -777,6 +782,7 @@ class App:
     def key_down(self, ev) -> None:
         m = self.m
         mods = ev.mod
+        self.text_key = None
         self.warning = ""  # 注意は、次にキーを押すと消す
         if self.menu is not None:
             self.menu_key(ev)
@@ -847,6 +853,8 @@ class App:
             name = DIGITS.get(ev.key)  # Shift付きの数字キーは記号になる
         if name:
             self.typer.press_live(name, ev.key)
+        else:
+            self.text_key = ev.key
 
     def key_name(self, key: int) -> str | None:
         """パソコンのキーを本体のキーの名前にする(数字キーを除く)"""
@@ -867,6 +875,9 @@ class App:
         name = self.key_name(ev.key) or DIGITS.get(ev.key)
         if name:
             self.typer.release_live(name, ev.key)
+        held = self.text_held.pop(ev.key, None)
+        if held:
+            self.typer.release_live(held, ev.key)
         if ev.key in NUMPAD_ARROWS:  # 押しているあいだにモードを切り替えたとき
             self.typer.release_live(DIRECT[ev.key], ev.key)
             self.typer.release_live(NUMPAD_ARROWS[ev.key], ev.key)
@@ -892,8 +903,17 @@ class App:
             return  # 作業欄の打ち込みはKEYDOWNで受けている
         # KEYDOWNで押しっぱなしとして伝えた英数字と空白を除いて、まとめて打つ
         rest = "".join(ch for ch in text if not (ch.isascii() and (ch.isalnum() or ch == " ")))
-        if rest:
-            self.typer.add_live_keys(keys_for(rest, self.m.model.name))
+        if not rest:
+            return
+        steps = keys_for(rest, self.m.model.name)
+        key, self.text_key = self.text_key, None
+        if key is not None and len(steps) == 1 and len(steps[0]) == 1:
+            # 1つのキーで打てる記号は、英数字と同じく、パソコンのキーを離すまで
+            # 本体のキーを押しておく(ゲームが「.」などを押し続けているかを読む)
+            self.text_held[key] = steps[0][0]
+            self.typer.press_live(steps[0][0], key)
+        else:
+            self.typer.add_live_keys(steps)
 
     # ---- ゲームパッド ----
     @staticmethod
@@ -3001,6 +3021,7 @@ class App:
         キーを離したことが届かないので、押したままにならないようにする"""
         self.typer.release_physical()
         self.held_key = None
+        self.text_held.clear()
         self.mouse_up()
         self.pad_release_all()
         self.brk_by.clear()

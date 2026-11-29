@@ -169,6 +169,8 @@ The "PC-Interpreter" from the August 1986 issue of the Japanese magazine PiO (by
 
 Start the game from the program list, then hold down the number key (1–6) of the hole the mole pops out of. Both also run without a ROM on the ROM-less BASIC; the emulator stands in for the ROM routines the PC-Interpreter calls.
 
+`programs/pc1251/oil.bas` is OIL LINE, a game written for the PC-Interpreter by the author of this emulator, after the FX-702P game "OIL MAN" (it is covered by the MIT License). Strike oil, then lay a pipeline to the tank at the harbour on the right while fighting off guerrillas. At the start of each stage oil flows from your reserve (the bar on the left) to your combat unit; stop it with U or `.`. Move with 1 and 3, tap `.` to drill and hold `.` to lay pipe. Press 2 to call the combat unit: it fights a gunman or defuses a bomb. In a gunfight, shoot with `.` and hold 2 to duck. The game ends when the reserve runs out; DEF A plays again.
+
 [`doc/pcinterp.pdf`](pcinterp.pdf) is "PC-インタープリタを読む" (Reading the PC-Interpreter, by origuchi), a booklet in Japanese that reads the program instruction by instruction.
 
 ## Printer
@@ -253,6 +255,7 @@ uv run sc61box --model 1350
 uv run sc61box --model 1350 --card 16  # start with a 16 KB RAM card (CE-202M)
 uv run sc61box --model 1350 hello --run  # load and run the sample hello.bas
 uv run sc61box --model 1350 ball --run  # the bouncing ball sample
+uv run sc61box --model 1350 --card 16 race3d --run  # the pseudo-3D race (needs the 16 KB card)
 ```
 
 The program list, export, shortcuts, DEF keys and cassette audio (wav) work as on the PC-1251. The differences are:
@@ -263,7 +266,7 @@ The program list, export, shortcuts, DEF keys and cassette audio (wav) work as o
 - The カナ key (F8 on the computer) switches to katakana input and SHIFT+カナ to lower-case input (SML). Katakana typed or pasted on the computer (full-width, half-width or hiragana) is typed in katakana input, switching back afterwards. In program files, lower-case letters inside `"` strings are typed as they are, switching to SML; everything else is upper-cased (keywords must be upper case).
 - RAM is the built-in 4 KB, leaving 3070 bytes for programs (the value of `MEM`). `--card 8` and `--card 16` insert an 8 KB or 16 KB RAM card, leaving 11262 or 19454 bytes.
 - Pasted text is typed at about 0.25 s per keystroke.
-- PC-1350 samples are in `programs/pc1350/`. `ball` is machine code in which a ball bounces between the bottom and the top of the LCD while moving right. `lines` draws lines whose ends bounce off the edges of the LCD (drawn and erased with `LINE ...,X`), and `snake` is a snake game played with 8, 2, 4 and 6 (the D-pad on a gamepad) in which the snake keeps growing.
+- PC-1350 samples are in `programs/pc1350/`. `ball` is machine code in which a ball bounces between the bottom and the top of the LCD while moving right. `lines` draws lines whose ends bounce off the edges of the LCD (drawn and erased with `LINE ...,X`), and `snake` is a snake game played with 8, 2, 4 and 6 (the D-pad on a gamepad) in which the snake keeps growing. `race3d` is a pseudo-3D time-attack race in machine code that needs the 16 KB RAM card. Accelerate with ↑, brake with ↓ and steer with ← and →; a map of the road ahead is at the top right. The road and the background are drawn from the curvature of the course, so the scenery moves as the road bends. After a lap the BASIC part shows the lap time, the two halves and the difference from your best. With a gamepad, steer with the D-pad, accelerate with A, brake with B, retry with Start and quit with Select.
 - RAM is saved to `~/.sc61box/ram-1350.bin` (with a card, a name including its size such as `ram-1350-16k.bin`).
 
 ![The sample hello.bas running on the PC-1350](../images/pc1350.png)

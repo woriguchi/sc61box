@@ -6,6 +6,7 @@ uv run python web/build.py --cdn             # PyodideはCDNから読む(オフ�
 python3 -m http.server -d web/dist           # 試すとき(http://localhost:8000/)
 
 dist/にはページ(index.html)とアイコン、文字入りのアイコン、sc61box・同梱のプログラム・フォントをまとめたapp.zipを置く。
+誌面などに載せる短いURL(LINKS。sc61box.github.io/pin/oil など)には、転送するだけのページを置く。
 ROMと、公開しないプログラム(programs/private・programs/src)は入れない。ページはapp.zipを
 中身のハッシュを付けて読むので、組み立て直すと、ブラウザに残っている前のapp.zipは使わない。
 
@@ -18,6 +19,7 @@ web/pyodide-cacheに残し、次からはそれを使う。
 """
 
 import hashlib
+import html
 import json
 import os
 import shutil
@@ -39,6 +41,11 @@ PYODIDE_FILES = (
 )  # fmt: skip
 PYODIDE_PACKAGES = ("pygame-ce", "pillow")  # index.htmlのloadPackageと同じ
 SKIP_DIRS = {"__pycache__", "private", "src"}
+# 誌面などに載せる短いURLのパス(このページからの位置)と、その転送先。リストと同じ中身を指すように、
+# 転送先は版のタグで固定する
+LINKS = {
+    "pin/oil": "https://github.com/woriguchi/sc61box/blob/v0.7.9/programs/pc1251/oil.bas",
+}
 # フォントはweb/fontsに置いたものだけを使う(公開用のリポジトリにdoc/fontsは入らない)
 FONTS = tuple(
     os.path.join(HERE, "fonts", name)
@@ -158,6 +165,22 @@ def _service_worker(out: str, files: list[str]) -> None:
         f.write(worker)
 
 
+def _links(out: str) -> None:
+    """LINKSのパスごとに、転送先へすぐ移るページ(パス/index.html)を置く"""
+    for path, url in LINKS.items():
+        dest = os.path.join(out, *path.split("/"))
+        os.makedirs(dest, exist_ok=True)
+        to = html.escape(url, quote=True)
+        page = (
+            '<!DOCTYPE html>\n<html><head><meta charset="utf-8">\n'
+            f'<meta http-equiv="refresh" content="0; url={to}">\n'
+            f'<link rel="canonical" href="{to}">\n<title>sc61box</title></head>\n'
+            f'<body><p><a href="{to}">{to}</a></p></body></html>\n'
+        )
+        with open(os.path.join(dest, "index.html"), "w", encoding="utf-8") as f:
+            f.write(page)
+
+
 def build(out: str, pyodide: str | None = None, cdn: bool = False) -> None:
     """outに組み立てる。pyodideは手元のPyodideのフォルダ(なければCDNから取ってくる)。cdnなら
     Pyodideは置かず、CDNから読む"""
@@ -184,6 +207,7 @@ def build(out: str, pyodide: str | None = None, cdn: bool = False) -> None:
             kept.append(f"pyodide/{PYODIDE_VERSION}/{name}")
     _icons(out)
     _logos(out)
+    _links(out)
     shutil.copy(os.path.join(HERE, "manifest.webmanifest"), out)
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
         f.write(page.replace("{{PYODIDE}}", base).replace("{{APP}}", f"app.zip?{digest}"))

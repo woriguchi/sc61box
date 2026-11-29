@@ -1,7 +1,7 @@
 # title: ヘビ(PC-1350のグラフィック)
 # help: 8・2・4・6(ゲームパッドは十字キー)でヘビの向きを変え、点々のえさを食べる。体は消えずに伸び続ける
 # help: 壁か自分の体にぶつかると終わり。ENTERで得点を出す
-# pad: dpup=8 dpdown=2 dpleft=4 dpright=6 start=ENTER select=BRK
+# pad: dpup=8 dpdown=2 dpleft=4 dpright=6 start=ENTER back=BRK
 # 体は2×2ドットの四角(LINEのBF)、えさは2×2の斜めの2点。進む先の左上の点が点いているか
 # 液晶の外なら(POINTが1か-1)、えさか、壁か体にぶつかった。IFは負の数を成り立たないとするので、
 # <>0で調べる。しっぽを消さないのは、体の位置を配列にためて消すと、1歩にかかる時間が倍ほどに
