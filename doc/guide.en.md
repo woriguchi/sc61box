@@ -119,6 +119,8 @@ On a PC without a numeric keypad, games that use 8, 2, 4 and 6 (up, down, left a
 
 "Remove gaps between LCD characters" in the same menu places all LCD dots at an even spacing, with no gap between characters (or between the two lines on the PC-1261 family). The real LCD does not look like this; programs run the same. The setting is kept for the next start. The PC-1350 has no such gaps, so the item is not shown.
 
+"LCD contrast…" in the same menu picks the LCD contrast from 1 to 9, like the contrast control of the calculator; 5 is normal. Lower values make lit dots fainter. Higher values make unlit dots darker too, and fading dots stay visible longer. "Crisp (faintest background)" is not like the real LCD: lit dots keep the normal darkness and fade sooner, and unlit dots are the faintest. The setting is kept for the next start.
+
 ## Gamepad
 
 A gamepad connected to the OS (Bluetooth or USB) can press the pocket computer's keys. Any gamepad in SDL's GameController database works (8BitDo, Xbox, PlayStation and Nintendo Switch controllers and so on). Pair it in the OS settings first. The D-pad, A, B, X, Y, L, R, ZL, ZR, Select, Start, the stick buttons and Home each map to one pocket computer key. The left and right sticks act as the D-pad directions, and unmapped inputs do nothing. The initial mapping is D-pad to 8, 2, 4, 6, A to SPACE, B to 0, Start to ENTER and Select to BRK.

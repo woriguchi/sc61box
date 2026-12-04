@@ -243,6 +243,19 @@ def speed_label(speed: float) -> str:
     return "×1/2" if speed == 0.5 else f"×{speed}"
 
 
+def contrast_label(level: int) -> str:
+    """メニューのコントラストの段の項目(●をつける項目を、この名前で見分ける)"""
+    if level == display.CRISP:
+        return tr("app.contrast_crisp")
+    if level == display.STEPS[0]:
+        return tr("app.contrast_light", n=level)
+    if level == display.CONTRAST:
+        return tr("app.contrast_normal", n=level)
+    if level == display.STEPS[-1]:
+        return tr("app.contrast_dark", n=level)
+    return tr("app.contrast", n=level)
+
+
 def switch_label(name: str) -> str:
     """メニューのスイッチの項目(●をつける項目を、この名前で見分ける)"""
     return tr("app.switch", name=name)
@@ -460,6 +473,9 @@ class App:
         self.panel = display.Panel(model)
         self.panel.set_fps(FPS, args.persist)
         self.panel.set_packed(self._view_pref("packed_lcd") is True)
+        contrast = self._view_pref("lcd_contrast")
+        if type(contrast) is int:
+            self.panel.set_contrast(contrast)
         self.scaled_body: pygame.Surface | None = None  # 拡大・縮小の結果を置く独立した面
         self.scaled_from: tuple | None = None  # scaled_bodyにした本体の絵の見え方(Panel.shown)
         self.lcd_only = False  # 本体の絵を隠して、液晶だけを見せているか
@@ -1618,6 +1634,12 @@ class App:
         else:
             self.say(tr("app.gaps_between_lcd_characters_restored"), 2.5)
 
+    def set_contrast(self, level: int) -> None:
+        """液晶のコントラストを変える(次に起動したときも同じ)"""
+        self.panel.set_contrast(level)
+        self._save_view()
+        self.say(contrast_label(level), 1.5)
+
     def toggle_help(self) -> None:
         self.help = 0 if self.help else FPS * 10
 
@@ -1947,8 +1969,10 @@ class App:
                 item(tr("app.gamepad_mapping"), "", self.toggle_pad_panel, note),
                 sep,
                 item(lcd, "", self.toggle_lcd),
+                item(tr("app.lcd_contrast"), "", lambda: self.open_bar_popup("contrast", "view"),
+                     contrast_label(self.panel.contrast)),
                 item(tr("app.save_screenshot"), f"{c}S", self.screenshot),
-            ]
+            ]  # fmt: skip
             if self.panel.can_pack:
                 if self.panel.packed:
                     gap = item(tr("app.restore_gaps_between_lcd"), "", self.toggle_packed)
@@ -1989,6 +2013,10 @@ class App:
                 )
                 for shape in recorder.SHAPES
             ]
+        if kind == "contrast":
+            levels = [*display.STEPS, None, display.CRISP]
+            return [sep if v is None else item(contrast_label(v), "", partial(self.set_contrast, v))
+                    for v in levels]  # fmt: skip
         if kind == "speed":
             return [item(tr("app.speed", speed=speed_label(v)), "",
                          lambda v=v: self.set_speed(v))
@@ -2067,12 +2095,14 @@ class App:
         host.restart(paths, failed)
 
     def popup_mark(self) -> str:
-        """いま出しているメニューで●をつける項目(スイッチの位置か、いまの速さ)"""
+        """いま出しているメニューで●をつける項目(スイッチの位置、いまの速さ、コントラストなど)"""
         kind = self.popup.kind if self.popup is not None else ""
         if kind == "speed":
             return tr("app.speed", speed=speed_label(self.turbo))
         if kind == "recstart":  # 前に選んだ形(⇧⌘Rで始める形)
             return str(REC_SHAPE_NAMES[self.rec_shape])
+        if kind == "contrast":
+            return contrast_label(self.panel.contrast)
         return switch_label(self.m.mode)
 
     def set_speed(self, speed: float) -> None:
@@ -3434,12 +3464,13 @@ class App:
         return self.bench_view.min_height(True) <= dh - 120
 
     def _save_view(self, lang: str | None = None, rec_shape: str | None = None) -> None:
-        """作業欄の内部RAMを開いたか閉じたか、ROMのある本体で作業欄を出したかを覚えておく
-        (次に起動したときも同じにする)。langはメニューで選んだ画面の言語、rec_shapeは録画の形"""
+        """作業欄の内部RAMを開いたか閉じたか、ROMのある本体で作業欄を出したか、液晶の見え方
+        (文字の間を詰めるか、コントラスト)を覚えておく(次に起動したときも同じにする)。langはメニューで選んだ画面の言語、rec_shapeは録画の形"""
         prefs = self._view_prefs()
         prefs["show_iram"] = self.bench_view.show_iram
         if self.panel.can_pack:  # PC-1350は詰めるすきまがないので、ほかの機種の設定を残す
             prefs["packed_lcd"] = self.panel.packed
+        prefs["lcd_contrast"] = self.panel.contrast
         if not self.bench_only:
             # 液晶だけのあいだは作業欄を隠しているだけなので、隠す前のほうを覚える
             prefs["show_pane"] = self.pane_before_lcd if self.lcd_only else self.pane_open

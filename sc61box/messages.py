@@ -607,6 +607,30 @@ MESSAGES: dict[str, dict[str, str | tuple[str, str]]] = {
         "ja": "液晶の文字の間を詰める",
         "en": "Remove gaps between LCD characters",
     },
+    "app.lcd_contrast": {
+        "ja": "液晶のコントラスト…",
+        "en": "LCD contrast…",
+    },
+    "app.contrast": {
+        "ja": "コントラスト{n}",
+        "en": "Contrast {n}",
+    },
+    "app.contrast_light": {
+        "ja": "コントラスト{n}(薄い)",
+        "en": "Contrast {n} (light)",
+    },
+    "app.contrast_normal": {
+        "ja": "コントラスト{n}(標準)",
+        "en": "Contrast {n} (normal)",
+    },
+    "app.contrast_dark": {
+        "ja": "コントラスト{n}(濃い)",
+        "en": "Contrast {n} (dark)",
+    },
+    "app.contrast_crisp": {
+        "ja": "くっきり(背景を最も薄く)",
+        "en": "Crisp (faintest background)",
+    },
     "app.dots_evenly_spaced_not": {
         "ja": "ドットを同じ間隔で並べます(実機にはない表示です)",
         "en": "Dots are evenly spaced (not like the real LCD)",

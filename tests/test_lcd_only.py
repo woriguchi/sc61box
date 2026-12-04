@@ -380,3 +380,24 @@ def test_packed_lcd_menu_is_remembered(tmp_path, monkeypatch):
     again.toggle_packed()
     again.close()
     assert not make_app(frames=2).panel.packed
+
+
+def test_lcd_contrast_menu_is_remembered(tmp_path, monkeypatch):
+    """表示のメニューの「液晶のコントラスト…」で段を選ぶと、液晶のコントラストが変わり、
+    次に起動したときも同じ(機種によらない)"""
+    monkeypatch.setenv("SC61BOX_PROGRAMS", str(tmp_path))
+    app = make_app(frames=2)
+    item = next(it for it in app.popup_items("view") if it.label == "液晶のコントラスト…")
+    assert item.note == "コントラスト5(標準)" and item.action is not None
+    item.action()
+    assert app.popup is not None and app.popup.kind == "contrast"
+    labels = [it.label for it in app.popup_items()]
+    assert labels[0] == "コントラスト1(薄い)" and labels[8] == "コントラスト9(濃い)"
+    assert labels[-1] == "くっきり(背景を最も薄く)"
+    assert app.popup_mark() == "コントラスト5(標準)"
+    app.popup_run(labels.index("コントラスト3"))
+    assert app.popup is None and app.panel.contrast == 3
+    app.close()
+    again = make_app(model="1350", frames=2)
+    assert again.panel.contrast == 3
+    again.close()

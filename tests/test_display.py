@@ -33,7 +33,7 @@ def test_rim_is_clear_inside_bands(model):
 @pytest.mark.parametrize("model", ["1251", "1262", "1350"])
 def test_skipped_frames_match_full_redraw(model):
     """見え方が前のフレームと同じなら描き直さないが、毎回描き直したときと同じ絵になる
-    (液晶の中身、表示記号、押したキー、スイッチ、電源、ドットの並べ方を変えながら)"""
+    (液晶の中身、表示記号、押したキー、スイッチ、電源、ドットの並べ方、コントラストを変えながら)"""
     a, b = display.Panel(model), display.Panel(model)
     rng = random.Random(model)
     n = a.w * a.lines
@@ -59,6 +59,10 @@ def test_skipped_frames_match_full_redraw(model):
         elif r < 0.4 and a.can_pack:
             a.set_packed(not a.packed)
             b.set_packed(a.packed)
+        elif r < 0.42:
+            level = rng.choice(list(display.CONTRASTS))
+            a.set_contrast(level)
+            b.set_contrast(level)
         b.shown = None  # bは毎回描き直す
         before = a.shown
         out_a = a.draw(cols, syms, on, mode, pressed, powered)
@@ -66,6 +70,56 @@ def test_skipped_frames_match_full_redraw(model):
         out_b = b.draw(cols, syms, on, mode, pressed, powered)
         assert pygame.image.tobytes(out_a, "RGB") == pygame.image.tobytes(out_b, "RGB")
     assert skipped > 20
+
+
+def _lcd_mean(p: display.Panel, lit: bool) -> float:
+    """すべてのドットを点けた(litでなければ消した)液晶の面の明るさの平均"""
+    cols = [0x7F if lit else 0] * (p.w * p.lines)
+    for _ in range(30):
+        out = p.draw(cols, set(), True, p.switch_stops[0][0])
+    box = (display.MARGIN + p.mat_x, display.MARGIN + p.mat_y, p.mat_w, p.mat_h)
+    return pygame.transform.average_color(out, box)[1]
+
+
+@pytest.mark.parametrize("model", ["1251", "1350"])
+def test_contrast_darkens_dots(model):
+    """コントラストを下げると点いたドットが薄くなり、上げると消えたドットが濃くなる。既定に
+    戻せば、変える前と同じ絵になる"""
+    p = display.Panel(model)
+    assert p.contrast == display.CONTRAST and p.opacity == display.OPACITY
+    lit, unlit = _lcd_mean(p, True), _lcd_mean(p, False)
+    p.set_contrast(1)
+    assert _lcd_mean(p, True) > lit + 10
+    p.set_contrast(9)
+    assert _lcd_mean(p, False) < unlit - 5
+    p.set_contrast(42)  # ない段は変えない
+    assert p.contrast == 9
+    p.set_contrast(display.CRISP)  # 点いたドットは既定のまま、消えたドットは最も薄い
+    assert _lcd_mean(p, True) == pytest.approx(lit, abs=3)
+    assert _lcd_mean(p, False) > unlit + 3
+    p.set_contrast(display.CONTRAST)
+    assert _lcd_mean(p, False) == unlit and _lcd_mean(p, True) == lit
+
+
+def test_crisp_contrast_fades_sooner():
+    """くっきりでは、消えかけのドットが既定より早く見えなくなる"""
+    p = display.Panel("1251")
+    crisp = display.Panel("1251")
+    crisp.set_contrast(display.CRISP)
+    assert crisp.opacity[255] == p.opacity[255] == display.LEVELS - 1
+    assert sum(crisp.opacity) < sum(p.opacity)
+
+
+def test_contrast_levels_are_ordered():
+    """段を上げるほど、点いたドットの濃さと消えたドットの濃さは下がらない"""
+    p = display.Panel("1251")
+    full, off = [], []
+    for level in display.STEPS:
+        p.set_contrast(level)
+        full.append(p.opacity[255])
+        off.append(p.off_alpha)
+    assert full == sorted(full) and off == sorted(off)
+    assert full[0] < display.LEVELS - 1 and off[-1] > display.OFF_ALPHA
 
 
 def _dot_level(p: display.Panel) -> int:

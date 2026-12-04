@@ -92,13 +92,24 @@ LEVELS = 8
 TAU_RISE_MS = 30.0  # 分子の傾きが電圧に追いつく時定数(点くとき)
 TAU_FALL_MS = 100.0  # 消えるとき
 OPACITY_LO, OPACITY_HI = 0.22, 0.78  # 傾きがこのあいだで、見た目の濃さが0から1へ変わる
+# コントラストの段(1〜9)ごとの、傾きにかける倍率と、消灯ドットの濃さの倍率。5が既定。
+# 下げると点灯ドットが薄くなり、上げると消灯ドットも濃く見え、消えかけのドットが長く残る
+# (既定でも点灯ドットの濃さは傾き0.78で頭打ちなので、上げても点灯ドットは濃くならない)。
+# CRISPは実機にない見せ方で、点灯ドットは既定の濃さのまま早く消え、消灯ドットは最も薄い
+STEPS = range(1, 10)
+CONTRAST = 5
+CRISP = 0
+CONTRASTS = {
+    1: (0.42, 0.25), 2: (0.50, 0.45), 3: (0.58, 0.65), 4: (0.67, 0.85), 5: (1.0, 1.0),
+    6: (1.10, 1.4), 7: (1.20, 1.8), 8: (1.30, 2.2), 9: (1.40, 2.6), CRISP: (0.80, 0.25),
+}  # fmt: skip
 
 
-def _opacity_table() -> list[int]:
-    """傾き(0〜1を256段)から、ドットの濃さの段(0〜LEVELS-1)を引く表"""
+def _opacity_table(gain: float = 1.0) -> list[int]:
+    """傾き(0〜1を256段)から、ドットの濃さの段(0〜LEVELS-1)を引く表。gainは傾きにかける倍率"""
     out = []
     for i in range(256):
-        t = min(1.0, max(0.0, (i / 255 - OPACITY_LO) / (OPACITY_HI - OPACITY_LO)))
+        t = min(1.0, max(0.0, (i / 255 * gain - OPACITY_LO) / (OPACITY_HI - OPACITY_LO)))
         out.append(int(t * t * (3 - 2 * t) * (LEVELS - 1) + 0.5))
     return out
 
@@ -148,6 +159,9 @@ class Panel:
         self.mat_h = self._row_y(self.line_rows * self.lines - 1, self.line_pitch) + self.dot_h + 1
         self.col_x: list[int] = []
         self.row_y: list[int] = []
+        self.contrast = CONTRAST
+        self.opacity = OPACITY
+        self.off_alpha = OFF_ALPHA  # 消灯ドットの濃さ(コントラストで変わる)
         self._place()
         with open(path("keys.json"), encoding="utf-8") as f:
             keys = json.load(f)
@@ -182,6 +196,7 @@ class Panel:
         self.dots = [self._dot(k) for k in range(LEVELS)]
         self.shadows = [self._shadow(k) for k in range(LEVELS)]
         self.symbols = {}
+        self.sym_masks: dict[str, Image.Image] = {}
         # 記号の下地。影が右下へはみ出す分も含めて、毎フレーム貼り直す
         self.sym_bg: list[tuple[pygame.Surface, tuple[int, int]]] = []
         with open(path("symbols.txt"), encoding="utf-8") as f:
@@ -196,10 +211,9 @@ class Panel:
                     im = Image.new("RGBA", mask.size, DOT_INK + (0,))
                     im.putalpha(mask.point(lambda v, a=a: v * a // 255))
                     imgs.append(_surface(im))
-                ghost = Image.new("RGBA", mask.size, DOT_INK + (0,))
-                ghost.putalpha(mask.point(lambda v: v * OFF_ALPHA // 2 // 255))
                 shadows = [self._sym_shadow(mask, k) for k in range(LEVELS)]
-                self.symbols[name] = (mx + int(x), y, imgs, shadows, _surface(ghost))
+                self.symbols[name] = (mx + int(x), y, imgs, shadows, self._ghost(mask))
+                self.sym_masks[name] = mask
                 sx = mx + int(x)
                 box = (sx - 2, y - 2, sx + mask.width + 4, y + self.ann_h + ANN_SHADOW_PAD)
                 self.sym_bg.append((_surface(self.body.crop(box)), box[:2]))
@@ -229,6 +243,21 @@ class Panel:
             self.kr, self.kf = dt / (TAU_RISE_MS * persist), dt / (TAU_FALL_MS * persist)
             self.rise = 1.0 - math.exp(-self.kr)
             self.fall = 1.0 - math.exp(-self.kf)
+
+    def set_contrast(self, level: int) -> None:
+        """液晶のコントラスト(CONTRASTSの段。1〜9は本体の側面のつまみにあたる)"""
+        if level == self.contrast or level not in CONTRASTS:
+            return
+        self.contrast = level
+        gain, off = CONTRASTS[level]
+        self.opacity = _opacity_table(gain)
+        self.off_alpha = min(255, int(OFF_ALPHA * off + 0.5))
+        self.dots = [self._dot(k) for k in range(LEVELS)]
+        self.grid = self._grid()
+        for name, mask in self.sym_masks.items():
+            x, y, imgs, shadows, _ghost = self.symbols[name]
+            self.symbols[name] = (x, y, imgs, shadows, self._ghost(mask))
+        self.shown = None
 
     def set_packed(self, on: bool) -> None:
         """桁と行のあいだのすきまをなくすか、実機と同じにするか"""
@@ -330,11 +359,18 @@ class Panel:
             for x in range(self.w):
                 px = 4 + self.col_x[x]
                 py = 4 + self.row_y[y]
-                d.rectangle([px, py, px + dw - 1, py + dh - 1], fill=DOT_INK + (OFF_ALPHA,))
+                d.rectangle([px, py, px + dw - 1, py + dh - 1], fill=DOT_INK + (self.off_alpha,))
         return _surface(ov)
 
+    def _ghost(self, mask: Image.Image) -> pygame.Surface:
+        """消えている表示記号の薄い形"""
+        ghost = Image.new("RGBA", mask.size, DOT_INK + (0,))
+        ghost.putalpha(mask.point(lambda v: v * self.off_alpha // 2 // 255))
+        return _surface(ghost)
+
     def _dot(self, k: int) -> pygame.Surface:
-        a = int(OFF_ALPHA + (ON_ALPHA - OFF_ALPHA) * k / (LEVELS - 1))
+        off = self.off_alpha
+        a = int(off + (max(ON_ALPHA, off) - off) * k / (LEVELS - 1))
         dw, dh = self.dot_w, self.dot_h
         im = Image.new("RGBA", (dw, dh), DOT_INK + (a,))
         # 角はわずかに丸い
@@ -391,7 +427,7 @@ class Panel:
         g = self.grid_level
         g = g + (1.0 - g) * rise if powered else g - g * fall
         self.grid_level = g = 0.0 if g < 0.01 else g
-        opacity = OPACITY
+        opacity = self.opacity
         level = self.level
         todo = []
         w = self.w
@@ -442,7 +478,7 @@ class Panel:
             else:
                 v -= v * fall
             self.sym_level[name] = v
-            k = OPACITY[int(v * 255)]
+            k = opacity[int(v * 255)]
             if k:
                 lit.append((name, k))
         # 前のフレームと同じ見え方なら描き直さない(ブラウザでは描くのに時間がかかる)
