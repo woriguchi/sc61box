@@ -1,5 +1,5 @@
 # PC-1350(16KBのRAMカード)の擬似3Dレース。RUNで1周の計時走行。CALL &2800が走行、BASICが完走結果を表示する。
-; ↑でアクセル、↓でブレーキ、←→でハンドル。左上に速度計、右上に進行方向を上にした道路地図。地図の二本線が道の両端、車はその間の短い縦線。
+; ↑でアクセル、↓でブレーキ、←→でハンドル。左上に速度と段形のメーター、右上に進行方向を上にした道路地図。地図の二本線が道の両端、車はその間の短い縦線。
 ; 路外では車の横の矢印に従って道路へ戻る。左右同時押しは直進。
 ; 効果音は柱の通過、ブレーキの踏みはじめ、縁石への初回接触、路外走行。
 ; 道は、区間ごとの曲率を奥行きで2回積分したずれを透視投影して描く。曲率の段差ごとの
@@ -94,7 +94,7 @@
 2888 70 10     ; ADIM 10
 288A 60 5F     ; ANIM 5F
 288C DF        ; OUTC
-288D 78 31 A7  ; CALL 31A7  (MARKS) FX4:
+288D 78 31 AB  ; CALL 31AB  (MARKS) FX4:
 2890 8A        ; LP 0A
 2891 62 20     ; TSIM 20
 2893 38 08     ; JRZP FX5
@@ -173,11 +173,11 @@
 2919 DB        ; EXAM
 291A 5B        ; POP
 291B 37        ; RTN
-; ---- 背景: 段0・段1に、全周の絵の(θ/128)列目から150列を写す。絵の後ろには頭の29列を
+; ---- 背景: 段0・段1に、全周の絵の(θ/128)列目を基準に、上段は中央90列、下段は左端から120列を写す。絵の後ろには頭の29列を
 ; 足してあるので、つなぎ目で分けずに30列ずつ写せる ----
-291C A2        ; LP 22              BG:
-291D 59        ; LDM
-291E 5A        ; SL                 C = THLのビット7
+291C D1        ; RC                 BG:
+291D 4D        ; NOPW
+291E 4D        ; NOPW               θ/128を偶数に切り捨てる(背景は2列ずつ動き、網かけが反転しない)
 291F A3        ; LP 23
 2920 59        ; LDM
 2921 5A        ; SL                 A = θ/128の下位8ビット、C = 上位1ビット
@@ -220,59 +220,57 @@
 2958 59        ; LDM
 2959 10 4D 71  ; LIDP 4D71  (LAST+1)
 295C 52        ; STD
-295D B2        ; LP 32
-295E 59        ; LDM
-295F AC        ; LP 2C
-2960 DB        ; EXAM
-2961 8D        ; LP 0D
-2962 59        ; LDM
-2963 AD        ; LP 2D
+295D AD        ; LP 2D              上段は景色の30列目から。Aは方位の上位ビット
+295E DB        ; EXAM
+295F B2        ; LP 32
+2960 59        ; LDM
+2961 74 1E     ; ADIA 1E
+2963 AC        ; LP 2C
 2964 DB        ; EXAM
-2965 02 50     ; LIA 50  (hi(PANO0-1))
-2967 AB        ; LP 2B
-2968 DB        ; EXAM
-2969 02 FF     ; LIA FF  (lo(7000h-1))
-296B 86        ; LP 06
-296C DB        ; EXAM
-296D 02 6F     ; LIA 6F  (hi(7000h-1))
-296F 87        ; LP 07
-2970 DB        ; EXAM
-2971 02 0A     ; LIA 0A
-2973 88        ; LP 08
-2974 DB        ; EXAM
-2975 AC        ; LP 2C              BGL: X = 絵の頭-1+列
-2976 59        ; LDM
-2977 84        ; LP 04
-2978 DB        ; EXAM
-2979 AB        ; LP 2B
-297A 59        ; LDM
-297B 85        ; LP 05
-297C DB        ; EXAM
-297D AD        ; LP 2D
-297E 59        ; LDM
-297F 85        ; LP 05
-2980 44        ; ADM
-2981 04        ; IX
-2982 01 1D     ; LIJ 1D
-2984 88        ; LP 08              段0の左端の区画は速度計、右端の区画は段0・段1とも地図
-2985 59        ; LDM
-2986 67 0A     ; CPIA 0A
-2988 38 AA     ; JRZP &2A33
-298A 67 06     ; CPIA 06
-298C 38 A6     ; JRZP &2A33
-298E 67 01     ; CPIA 01
-2990 28 03     ; JRNZP &2994
-2992 2C A0     ; JRP &2A33
-2994 12 33     ; LIP 33  (BUF)      BGCP:
+2965 2A 06     ; JRNCP 296C
+2967 AD        ; LP 2D
+2968 70 01     ; ADIM 01
+296A 60 01     ; ANIM 01            512列で折り返す
+296C 02 50     ; LIA 50
+296E AB        ; LP 2B
+296F DB        ; EXAM
+2970 02 FF     ; LIA FF             Y = 71FFh（上段の30列目の1バイト前）
+2972 86        ; LP 06
+2973 DB        ; EXAM
+2974 02 71     ; LIA 71
+2976 87        ; LP 07
+2977 DB        ; EXAM
+2978 02 09     ; LIA 09             上段は区画9〜7、下段は5〜2
+297A 88        ; LP 08
+297B DB        ; EXAM
+297C 2C 09     ; JRP 2986
+297E 63 06     ; CPIM 06
+2980 28 07     ; JRNZP 2988         同じ段の次の区画
+2982 79 29 4A  ; JP 294A            上段の右端を飛ばして下段の左端へ
+2986 01 1D     ; LIJ 1D             30列の転送長を各段の最初に設定
+2988 AC        ; LP 2C              BGL: X = 絵の頭-1+列
+2989 59        ; LDM
+298A 84        ; LP 04
+298B DB        ; EXAM
+298C AB        ; LP 2B
+298D 59        ; LDM
+298E 85        ; LP 05
+298F DB        ; EXAM
+2990 AD        ; LP 2D
+2991 59        ; LDM
+2992 85        ; LP 05
+2993 44        ; ADM
+2994 04        ; IX
+2995 B3        ; LP 33              BGCP:
 2996 1A        ; MVBD
-2997 88        ; LP 08              段1の区画なら、小屋の空にかかる部分をBUFに重ねる
-2998 59        ; LDM
-2999 67 06     ; CPIA 06
-299B 7D 2A 2D  ; JPNC 2A2D  (HOX)
-299E 10 4D 87  ; LIDP 4D87  (HUTV)
-29A1 57        ; LDD
-29A2 67 00     ; CPIA 00
-29A4 7E 2A 2D  ; JPZ 2A2D  (HOX)
+2997 10 4D 87  ; LIDP 4D87          小屋が見えるときだけ下段に合成する
+299A 57        ; LDD                BUF末尾を保ったまま小屋の有無を調べる
+299B 67 00     ; CPIA 00
+299D 38 8F     ; JRZP 2A2D
+299F 88        ; LP 08
+29A0 63 06     ; CPIM 06
+29A2 2A 8A     ; JRNCP 2A2D
+29A4 2C 02     ; JRP 29A7
 29A7 88        ; LP 08              VXL = 区画の頭の列+64
 29A8 59        ; LDM
 29A9 74 E6     ; ADIA E6  (lo(HTAB-2+24))
@@ -392,23 +390,20 @@
 2A2D 06        ; IY                 HOX:
 2A2E 12 33     ; LIP 33  (BUF)
 2A30 1B        ; EXBD
-2A31 2C 02     ; JRP BGNX
-2A33 06        ; IY                 BGSK:
-2A34 07        ; DY                 BGNX: 次の区画は200h先
-2A35 87        ; LP 07
-2A36 70 02     ; ADIM 02
-2A38 AC        ; LP 2C
-2A39 70 1E     ; ADIM 1E
-2A3B 2A 06     ; JRNCP BG2
-2A3D AD        ; LP 2D
-2A3E 70 01     ; ADIM 01
-2A40 60 01     ; ANIM 01
-2A42 49        ; DECK               BG2:
-2A43 38 1E     ; JRZP BGEND
-2A45 88        ; LP 08
-2A46 59        ; LDM
-2A47 67 05     ; CPIA 05
-2A49 29 D5     ; JRNZM BGL
+2A31 07        ; DY                 BGNX: 次の区画は200h先
+2A32 87        ; LP 07
+2A33 70 02     ; ADIM 02
+2A35 AC        ; LP 2C
+2A36 70 1E     ; ADIM 1E
+2A38 2A 06     ; JRNCP 2A3F
+2A3A AD        ; LP 2D
+2A3B 70 01     ; ADIM 01
+2A3D 60 01     ; ANIM 01
+2A3F 49        ; DECK
+2A40 88        ; LP 08
+2A41 63 01     ; CPIM 01
+2A43 38 1E     ; JRZP 2A62          下段の右端はナビ
+2A45 2D C8     ; JRM 297E
 2A4B 02 53     ; LIA 53  (hi(PANO1-1)) BGB1:
 2A4D AB        ; LP 2B
 2A4E DB        ; EXAM
@@ -426,7 +421,7 @@
 2A5C 59        ; LDM
 2A5D AD        ; LP 2D
 2A5E DB        ; EXAM
-2A5F 79 29 75  ; JP 2975  (BGL)
+2A5F 79 29 86  ; JP 2986  (BGL1)
 2A62 37        ; RTN                BGEND:
 ; ---- 行ごとの道の中心のずれ(半ドット)をCENに。自車の位置の曲率k0を掛けた表を写し、
 ; 前方の5つの区間の境目ごとに、曲率の差×段差応答の表を足す ----
@@ -647,69 +642,88 @@
 2B6E 29 05     ; JRNZM VPSUBL
 2B70 37        ; RTN
 ; ---- 中心の列+64 = (ずれ+129)/2+75 ----
-551E 02 02     ; LIA 02             CENS: 8行ずつ2回で16行を変換する
-5520 88        ; LP 08
-5521 DB        ; EXAM
-5522 90        ; LP 10
-5523 59        ; LDM
-5524 74 81     ; ADIA 81
-5526 D1        ; RC
-5527 D2        ; SR
-5528 74 4B     ; ADIA 4B
-552A DB        ; EXAM
-552B 50        ; INCP
-552C 59        ; LDM
-552D 74 81     ; ADIA 81
-552F D1        ; RC
-5530 D2        ; SR
-5531 74 4B     ; ADIA 4B
-5533 DB        ; EXAM
-5534 50        ; INCP
-5535 59        ; LDM
-5536 74 81     ; ADIA 81
-5538 D1        ; RC
-5539 D2        ; SR
-553A 74 4B     ; ADIA 4B
-553C DB        ; EXAM
-553D 50        ; INCP
-553E 59        ; LDM
-553F 74 81     ; ADIA 81
-5541 D1        ; RC
-5542 D2        ; SR
-5543 74 4B     ; ADIA 4B
-5545 DB        ; EXAM
-5546 50        ; INCP
-5547 59        ; LDM
-5548 74 81     ; ADIA 81
-554A D1        ; RC
-554B D2        ; SR
-554C 74 4B     ; ADIA 4B
-554E DB        ; EXAM
-554F 50        ; INCP
-5550 59        ; LDM
-5551 74 81     ; ADIA 81
-5553 D1        ; RC
-5554 D2        ; SR
-5555 74 4B     ; ADIA 4B
-5557 DB        ; EXAM
-5558 50        ; INCP
-5559 59        ; LDM
-555A 74 81     ; ADIA 81
-555C D1        ; RC
-555D D2        ; SR
-555E 74 4B     ; ADIA 4B
-5560 DB        ; EXAM
-5561 50        ; INCP
-5562 59        ; LDM
-5563 74 81     ; ADIA 81
-5565 D1        ; RC
-5566 D2        ; SR
-5567 74 4B     ; ADIA 4B
-5569 DB        ; EXAM
-556A 50        ; INCP
-556B 49        ; DECK
-556C 29 4A     ; JRNZM 5523
-556E 37        ; RTN
+551E 90        ; LP 10              CENS: 16行。KTに含めた81hは途中の加減算と交換できる。
+551F 59        ; LDM
+5520 74 96     ; ADIA 96
+5522 D2        ; SR                 桁上がり込みで2分（中央75列の加算を含む）
+5523 DB        ; EXAM
+5524 50        ; INCP
+5525 59        ; LDM
+5526 74 96     ; ADIA 96
+5528 D2        ; SR
+5529 DB        ; EXAM
+552A 50        ; INCP
+552B 59        ; LDM
+552C 74 96     ; ADIA 96
+552E D2        ; SR
+552F DB        ; EXAM
+5530 50        ; INCP
+5531 59        ; LDM
+5532 74 96     ; ADIA 96
+5534 D2        ; SR
+5535 DB        ; EXAM
+5536 50        ; INCP
+5537 59        ; LDM
+5538 74 96     ; ADIA 96
+553A D2        ; SR
+553B DB        ; EXAM
+553C 50        ; INCP
+553D 59        ; LDM
+553E 74 96     ; ADIA 96
+5540 D2        ; SR
+5541 DB        ; EXAM
+5542 50        ; INCP
+5543 59        ; LDM
+5544 74 96     ; ADIA 96
+5546 D2        ; SR
+5547 DB        ; EXAM
+5548 50        ; INCP
+5549 59        ; LDM
+554A 74 96     ; ADIA 96
+554C D2        ; SR
+554D DB        ; EXAM
+554E 50        ; INCP
+554F 59        ; LDM
+5550 74 96     ; ADIA 96
+5552 D2        ; SR
+5553 DB        ; EXAM
+5554 50        ; INCP
+5555 59        ; LDM
+5556 74 96     ; ADIA 96
+5558 D2        ; SR
+5559 DB        ; EXAM
+555A 50        ; INCP
+555B 59        ; LDM
+555C 74 96     ; ADIA 96
+555E D2        ; SR
+555F DB        ; EXAM
+5560 50        ; INCP
+5561 59        ; LDM
+5562 74 96     ; ADIA 96
+5564 D2        ; SR
+5565 DB        ; EXAM
+5566 50        ; INCP
+5567 59        ; LDM
+5568 74 96     ; ADIA 96
+556A D2        ; SR
+556B DB        ; EXAM
+556C 50        ; INCP
+556D 59        ; LDM
+556E 74 96     ; ADIA 96
+5570 D2        ; SR
+5571 DB        ; EXAM
+5572 50        ; INCP
+5573 59        ; LDM
+5574 74 96     ; ADIA 96
+5576 D2        ; SR
+5577 DB        ; EXAM
+5578 50        ; INCP
+5579 59        ; LDM
+557A 74 96     ; ADIA 96
+557C D2        ; SR
+557D DB        ; EXAM
+557E 50        ; INCP
+557F 37        ; RTN
 ; ---- 行ごとの縞(奥行き+位置のビット5)と破線(ビット6)。遠い3行には付けない ----
 2B84 A0        ; LP 20              STRIPE:
 2B85 59        ; LDM
@@ -1073,10 +1087,7 @@
 3190 37        ; RTN
 ; ---- 縁石(濃い縞の行)、道の端の点(そのほかの行)、中央線(破線の行。車に隠れる行は除く) ----
 ; 遠方3行の両端を次の行の同じ側の端まで結ぶ。列+64はこの範囲では画面内。
-31A7 02 56     ; LIA 56             段2の作業域
-31A9 B2        ; LP 32
-31AA DB        ; EXAM
-31AB 02 56     ; LIA 56
+31AB 02 56     ; LIA 56             MARKS: 段2の作業域
 31AD 85        ; LP 05
 31AE DB        ; EXAM
 31AF 90        ; LP 10
@@ -1171,7 +1182,7 @@
 322D 29 05     ; JRNZM EDGE2
 322F 37        ; RTN
 325D 02 08     ; LIA 08
-325F 10 35 CB  ; LIDP 35CB  (DOT+1)
+325F 10 35 B3  ; LIDP 35B3  (DOT+1)
 3262 52        ; STD
 3263 A9        ; LP 29
 3264 DB        ; EXAM
@@ -1219,7 +1230,7 @@
 32A5 78 35 A5  ; CALL 35A5  (SPAN)
 32A8 4D        ; NOPW               M3C:
 32A9 02 10     ; LIA 10
-32AB 10 35 CB  ; LIDP 35CB  (DOT+1)
+32AB 10 35 B3  ; LIDP 35B3  (DOT+1)
 32AE 52        ; STD
 32AF A9        ; LP 29
 32B0 DB        ; EXAM
@@ -1267,7 +1278,7 @@
 32F1 78 35 A5  ; CALL 35A5  (SPAN)
 32F4 4D        ; NOPW               M4C:
 32F5 02 20     ; LIA 20
-32F7 10 35 CB  ; LIDP 35CB  (DOT+1)
+32F7 10 35 B3  ; LIDP 35B3  (DOT+1)
 32FA 52        ; STD
 32FB A9        ; LP 29
 32FC DB        ; EXAM
@@ -1315,7 +1326,7 @@
 333D 78 35 A5  ; CALL 35A5  (SPAN)
 3340 4D        ; NOPW               M5C:
 3341 02 40     ; LIA 40
-3343 10 35 CB  ; LIDP 35CB  (DOT+1)
+3343 10 35 B3  ; LIDP 35B3  (DOT+1)
 3346 52        ; STD
 3347 A9        ; LP 29
 3348 DB        ; EXAM
@@ -1363,7 +1374,7 @@
 3389 78 35 A5  ; CALL 35A5  (SPAN)
 338C 4D        ; NOPW               M6C:
 338D 02 80     ; LIA 80
-338F 10 35 CB  ; LIDP 35CB  (DOT+1)
+338F 10 35 B3  ; LIDP 35B3  (DOT+1)
 3392 52        ; STD
 3393 A9        ; LP 29
 3394 DB        ; EXAM
@@ -1400,10 +1411,10 @@
 33C6 4D        ; NOPW               M7D1:
 33C7 4D        ; NOPW               M7B:
 33C8 02 57     ; LIA 57  (hi(B3-1))
-33CA B2        ; LP 32
+33CA 85        ; LP 05              下半分の描画先を57hページに切り替える
 33CB DB        ; EXAM
 33CC 02 01     ; LIA 01
-33CE 10 35 CB  ; LIDP 35CB  (DOT+1)
+33CE 10 35 B3  ; LIDP 35B3  (DOT+1)
 33D1 52        ; STD
 33D2 A9        ; LP 29
 33D3 DB        ; EXAM
@@ -1440,7 +1451,7 @@
 3405 4D        ; NOPW               M8D1:
 3406 4D        ; NOPW               M8B:
 3407 02 02     ; LIA 02
-3409 10 35 CB  ; LIDP 35CB  (DOT+1)
+3409 10 35 B3  ; LIDP 35B3  (DOT+1)
 340C 52        ; STD
 340D A9        ; LP 29
 340E DB        ; EXAM
@@ -1477,7 +1488,7 @@
 3440 4D        ; NOPW               M9D1:
 3441 4D        ; NOPW               M9B:
 3442 02 04     ; LIA 04
-3444 10 35 CB  ; LIDP 35CB  (DOT+1)
+3444 10 35 B3  ; LIDP 35B3  (DOT+1)
 3447 52        ; STD
 3448 A9        ; LP 29
 3449 DB        ; EXAM
@@ -1514,7 +1525,7 @@
 347B 4D        ; NOPW               M10D1:
 347C 4D        ; NOPW               M10B:
 347D 02 08     ; LIA 08
-347F 10 35 CB  ; LIDP 35CB  (DOT+1)
+347F 10 35 B3  ; LIDP 35B3  (DOT+1)
 3482 52        ; STD
 3483 A9        ; LP 29
 3484 DB        ; EXAM
@@ -1551,7 +1562,7 @@
 34B6 4D        ; NOPW               M11D1:
 34B7 4D        ; NOPW               M11B:
 34B8 02 10     ; LIA 10
-34BA 10 35 CB  ; LIDP 35CB  (DOT+1)
+34BA 10 35 B3  ; LIDP 35B3  (DOT+1)
 34BD 52        ; STD
 34BE A9        ; LP 29
 34BF DB        ; EXAM
@@ -1588,7 +1599,7 @@
 34F1 4D        ; NOPW               M12D1:
 34F2 4D        ; NOPW               M12B:
 34F3 02 20     ; LIA 20
-34F5 10 35 CB  ; LIDP 35CB  (DOT+1)
+34F5 10 35 B3  ; LIDP 35B3  (DOT+1)
 34F8 52        ; STD
 34F9 A9        ; LP 29
 34FA DB        ; EXAM
@@ -1625,7 +1636,7 @@
 352C 4D        ; NOPW               M13D1:
 352D 4D        ; NOPW               M13B:
 352E 02 40     ; LIA 40
-3530 10 35 CB  ; LIDP 35CB  (DOT+1)
+3530 10 35 B3  ; LIDP 35B3  (DOT+1)
 3533 52        ; STD
 3534 A9        ; LP 29
 3535 DB        ; EXAM
@@ -1662,7 +1673,7 @@
 3567 4D        ; NOPW               M14D1:
 3568 4D        ; NOPW               M14B:
 3569 02 80     ; LIA 80
-356B 10 35 CB  ; LIDP 35CB  (DOT+1)
+356B 10 35 B3  ; LIDP 35B3  (DOT+1)
 356E 52        ; STD
 356F A9        ; LP 29
 3570 DB        ; EXAM
@@ -1699,67 +1710,59 @@
 35A2 4D        ; NOPW               M15D1:
 35A3 4D        ; NOPW               M15B:
 35A4 37        ; RTN
-; A = 頭の列+64、K = 幅、OL = 作業域の上位バイト。画面の外の分は描かない
-35A5 67 40     ; CPIA 40            SPAN:
+; A = 頭の列+64、K = 幅、XH = 作業域の上位バイト。画面の外の分は描かない
+35A5 67 40     ; CPIA 40            SPAN: A=開始列+64、K=幅1〜7
 35A7 3A 40     ; JRCP SPL
-35A9 67 D6     ; CPIA D6            SPR:
-35AB 2A 23     ; JRNCP SPX
-35AD AA        ; LP 2A
-35AE DB        ; EXAM
-35AF AA        ; LP 2A
-35B0 59        ; LDM
-35B1 88        ; LP 08
-35B2 44        ; ADM                K = 終わり+64
-35B3 63 D7     ; CPIM D7
-35B5 3A 05     ; JRCP SP2
-35B7 02 D6     ; LIA D6
-35B9 88        ; LP 08
-35BA DB        ; EXAM
-35BB AA        ; LP 2A              SP2:
-35BC 59        ; LDM
-35BD 88        ; LP 08
-35BE 45        ; SBM
-35BF AA        ; LP 2A
-35C0 59        ; LDM
-35C1 75 40     ; SBIA 40
-35C3 84        ; LP 04
-35C4 DB        ; EXAM
-35C5 B2        ; LP 32
-35C6 59        ; LDM
-35C7 85        ; LP 05
-35C8 DB        ; EXAM
-35C9 04        ; IX                 SPLP:
-35CA D5 00     ; ORID 00            DOT:
-35CC 49        ; DECK
-35CD 29 05     ; JRNZM SPLP
-35CF 37        ; RTN                SPX:
+35A9 67 D0     ; CPIA D0            CFhまでは全幅が画面内
+35AB 2A 0C     ; JRNCP RIGHT
+35AD 75 40     ; SBIA 40
+35AF 84        ; LP 04
+35B0 DB        ; EXAM
+35B1 04        ; IX
+35B2 D5 00     ; ORID 00            DOT: 行のビットは呼び出し元が設定
+35B4 49        ; DECK
+35B5 29 05     ; JRNZM LOOP
+35B7 37        ; RTN
+35B8 67 D6     ; CPIA D6
+35BA 2B 04     ; JRNCM EXIT
+35BC 84        ; LP 04
+35BD DB        ; EXAM
+35BE 59        ; LDM
+35BF 88        ; LP 08
+35C0 44        ; ADM
+35C1 63 D7     ; CPIM D7
+35C3 3A 04     ; JRCP WIDTH
+35C5 02 D6     ; LIA D6
+35C7 DB        ; EXAM
+35C8 84        ; LP 04
+35C9 59        ; LDM
+35CA 88        ; LP 08
+35CB 45        ; SBM                右端までの幅
+35CC 2D 20     ; JRM INSIDE
+35CF 37        ; RTN                左端の外
 ; A = 列+64 の1点
 35D0 67 40     ; CPIA 40            DOT1:
-35D2 3A 14     ; JRCP D1X
+35D2 3A 10     ; JRCP D1X
 35D4 67 D6     ; CPIA D6
-35D6 2A 10     ; JRNCP D1X
+35D6 2A 0C     ; JRNCP D1X
 35D8 75 40     ; SBIA 40
 35DA 84        ; LP 04
 35DB DB        ; EXAM
-35DC B2        ; LP 32
-35DD 59        ; LDM
-35DE 85        ; LP 05
-35DF DB        ; EXAM
-35E0 04        ; IX
-35E1 A9        ; LP 29              行のビット
-35E2 59        ; LDM
-35E3 8D        ; LP 0D
-35E4 55        ; MVMD
-35E5 47        ; ORMA
-35E6 53        ; MVDM
-35E7 37        ; RTN                D1X:
+35DC 04        ; IX                 XHは各段で一定
+35DD A9        ; LP 29
+35DE 59        ; LDM
+35DF 8D        ; LP 0D
+35E0 55        ; MVMD
+35E1 47        ; ORMA
+35E2 53        ; MVDM
+35E3 37        ; RTN
 35E8 88        ; LP 08              SPL: 左にはみ出した分を幅から引く
 35E9 44        ; ADM
 35EA 71 40     ; SBIM 40
 35EC 3B 1E     ; JRCM SPX
 35EE 39 20     ; JRZM SPX
 35F0 02 40     ; LIA 40
-35F2 2D 4A     ; JRM SPR
+35F2 2D 4E     ; JRM SPAN
 ; ---- 道ばたの柱: 128uごとに両側。奥行きを行に丸め、黒い線と内側の白い線で描く。遠いものから ----
 35F4 4D        ; NOPW               POSTS:
 35F5 02 80     ; LIA 80
@@ -2152,77 +2155,68 @@
 3023 00 08 1C 3E 08 08 00
 302A 00 08 08 3E 1C 08 00
 ; ---- 段2・段3の作業域を液晶へ30列ずつ写す(液晶RAMは30列ごとに番地が飛ぶ) ----
-391D 10 56 01  ; LIDP 5601  (B2+0)  COPY:
-3920 12 33     ; LIP 33  (BUF)
-3922 01 1D     ; LIJ 1D
-3924 1A        ; MVBD
-3925 10 70 1E  ; LIDP 701E  (701Eh)
-3928 12 33     ; LIP 33  (BUF)
-392A 1B        ; EXBD
-392B 10 56 1F  ; LIDP 561F  (B2+30)
-392E 12 33     ; LIP 33  (BUF)
-3930 01 1D     ; LIJ 1D
-3932 1A        ; MVBD
-3933 10 72 1E  ; LIDP 721E  (721Eh)
-3936 12 33     ; LIP 33  (BUF)
-3938 1B        ; EXBD
-3939 10 56 3D  ; LIDP 563D  (B2+60)
-393C 12 33     ; LIP 33  (BUF)
-393E 01 1D     ; LIJ 1D
-3940 1A        ; MVBD
-3941 10 74 1E  ; LIDP 741E  (741Eh)
-3944 12 33     ; LIP 33  (BUF)
+391D 01 1D     ; LIJ 1D             COPY: 全10区画とも30列
+391F 10 56 01  ; LIDP 5601
+3922 B3        ; LP 33
+3923 1A        ; MVBD
+3924 10 70 1E  ; LIDP 701E
+3927 B3        ; LP 33
+3928 1B        ; EXBD
+3929 10 56 1F  ; LIDP 561F
+392C B3        ; LP 33
+392D 1A        ; MVBD
+392E 10 72 1E  ; LIDP 721E
+3931 B3        ; LP 33
+3932 1B        ; EXBD
+3933 10 56 3D  ; LIDP 563D
+3936 B3        ; LP 33
+3937 1A        ; MVBD
+3938 10 74 1E  ; LIDP 741E
+393B B3        ; LP 33
+393C 1B        ; EXBD
+393D 10 56 5B  ; LIDP 565B
+3940 B3        ; LP 33
+3941 1A        ; MVBD
+3942 10 76 1E  ; LIDP 761E
+3945 B3        ; LP 33
 3946 1B        ; EXBD
-3947 10 56 5B  ; LIDP 565B  (B2+90)
-394A 12 33     ; LIP 33  (BUF)
-394C 01 1D     ; LIJ 1D
-394E 1A        ; MVBD
-394F 10 76 1E  ; LIDP 761E  (761Eh)
-3952 12 33     ; LIP 33  (BUF)
-3954 1B        ; EXBD
-3955 10 56 79  ; LIDP 5679  (B2+120)
-3958 12 33     ; LIP 33  (BUF)
-395A 01 1D     ; LIJ 1D
-395C 1A        ; MVBD
-395D 10 78 1E  ; LIDP 781E  (781Eh)
-3960 12 33     ; LIP 33  (BUF)
-3962 1B        ; EXBD
-3963 10 57 01  ; LIDP 5701  (B3+0)
-3966 12 33     ; LIP 33  (BUF)
-3968 01 1D     ; LIJ 1D
-396A 1A        ; MVBD
-396B 10 70 5E  ; LIDP 705E  (705Eh)
-396E 12 33     ; LIP 33  (BUF)
-3970 1B        ; EXBD
-3971 10 57 1F  ; LIDP 571F  (B3+30)
-3974 12 33     ; LIP 33  (BUF)
-3976 01 1D     ; LIJ 1D
-3978 1A        ; MVBD
-3979 10 72 5E  ; LIDP 725E  (725Eh)
-397C 12 33     ; LIP 33  (BUF)
-397E 1B        ; EXBD
-397F 10 57 3D  ; LIDP 573D  (B3+60)
-3982 12 33     ; LIP 33  (BUF)
-3984 01 1D     ; LIJ 1D
-3986 1A        ; MVBD
-3987 10 74 5E  ; LIDP 745E  (745Eh)
-398A 12 33     ; LIP 33  (BUF)
-398C 1B        ; EXBD
-398D 10 57 5B  ; LIDP 575B  (B3+90)
-3990 12 33     ; LIP 33  (BUF)
-3992 01 1D     ; LIJ 1D
-3994 1A        ; MVBD
-3995 10 76 5E  ; LIDP 765E  (765Eh)
-3998 12 33     ; LIP 33  (BUF)
-399A 1B        ; EXBD
-399B 10 57 79  ; LIDP 5779  (B3+120)
-399E 12 33     ; LIP 33  (BUF)
-39A0 01 1D     ; LIJ 1D
-39A2 1A        ; MVBD
-39A3 10 78 5E  ; LIDP 785E  (785Eh)
-39A6 12 33     ; LIP 33  (BUF)
-39A8 1B        ; EXBD
-39A9 37        ; RTN
+3947 10 56 79  ; LIDP 5679
+394A B3        ; LP 33
+394B 1A        ; MVBD
+394C 10 78 1E  ; LIDP 781E
+394F B3        ; LP 33
+3950 1B        ; EXBD
+3951 10 57 01  ; LIDP 5701
+3954 B3        ; LP 33
+3955 1A        ; MVBD
+3956 10 70 5E  ; LIDP 705E
+3959 B3        ; LP 33
+395A 1B        ; EXBD
+395B 10 57 1F  ; LIDP 571F
+395E B3        ; LP 33
+395F 1A        ; MVBD
+3960 10 72 5E  ; LIDP 725E
+3963 B3        ; LP 33
+3964 1B        ; EXBD
+3965 10 57 3D  ; LIDP 573D
+3968 B3        ; LP 33
+3969 1A        ; MVBD
+396A 10 74 5E  ; LIDP 745E
+396D B3        ; LP 33
+396E 1B        ; EXBD
+396F 10 57 5B  ; LIDP 575B
+3972 B3        ; LP 33
+3973 1A        ; MVBD
+3974 10 76 5E  ; LIDP 765E
+3977 B3        ; LP 33
+3978 1B        ; EXBD
+3979 10 57 79  ; LIDP 5779
+397C B3        ; LP 33
+397D 1A        ; MVBD
+397E 10 78 5E  ; LIDP 785E
+3981 B3        ; LP 33
+3982 1B        ; EXBD
+3983 37        ; RTN
 ; ---- 小屋: 表の順に、奥行きが小屋の行に入るものを探す(見えるのはいつも1つ) ----
 39AA 10 4D 87  ; LIDP 4D87  (HUTV)  HUTFIND:
 39AD 57        ; LDD
@@ -2887,7 +2881,7 @@
 3D38 59        ; LDM
 3D39 10 4D 86  ; LIDP 4D86  (LASTS)
 3D3C 52        ; STD
-3D3D 10 4D CA  ; LIDP 4DCA  (PTEMPL) 文字と枠
+3D3D 10 4D CA  ; LIDP 4DCA  (PTEMPL) 目盛と枠
 3D40 12 33     ; LIP 33  (BUF)
 3D42 01 1D     ; LIJ 1D
 3D44 1A        ; MVBD
@@ -2989,23 +2983,18 @@
 3DB5 47        ; ORMA
 3DB6 50        ; INCP
 3DB7 4D        ; NOPW               PD2X:
-3DB8 AA        ; LP 2A              速さの棒(6行目)
+3DB8 AA        ; LP 2A              0〜224を0〜14列に。満目盛までの段形を一括転送
 3DB9 59        ; LDM
-3DBA D1        ; RC
-3DBB D2        ; SR
-3DBC D1        ; RC
-3DBD D2        ; SR
-3DBE D1        ; RC
-3DBF D2        ; SR
-3DC0 67 00     ; CPIA 00
-3DC2 38 0B     ; JRZP PNB
-3DC4 88        ; LP 08
-3DC5 DB        ; EXAM
-3DC6 12 34     ; LIP 34  (BUF+1)
-3DC8 61 40     ; ORIM 40            PNL:
-3DCA 50        ; INCP
-3DCB 49        ; DECK
-3DCC 29 05     ; JRNZM PNL
+3DBA 58        ; SWP
+3DBB 64 0F     ; ANIA 0F
+3DBD 38 10     ; JRZP PNB
+3DBF 43        ; DECA
+3DC0 80        ; LP 00
+3DC1 DB        ; EXAM
+3DC2 10 4D E8  ; LIDP 4DE8          速度バー
+3DC5 12 41     ; LIP 41             BUF+14
+3DC7 18        ; MVWD
+3DC8 2C 05     ; JRP PNB
 3DCE 10 70 00  ; LIDP 7000  (7000h) PNB:
 3DD1 12 33     ; LIP 33  (BUF)
 3DD3 01 1D     ; LIJ 1D
@@ -4591,11 +4580,10 @@
 4DA8 95 00 AF 00 CB 00 E9 00 09 01 2B 01
 4DB4 4F 01 75 01 9E 01 C8 01 29 02 F7 02
 4DC0 31 04 D6 05 E8 07 66 0A 50 0D
-; 速度計の文字と枠
+; 速度計の目盛と枠
 4DCA 80 80 80 80 80 80 80 80 80 80 80 80
-4DD6 80 9F 8C 92
-4DDA 80 9E 82 9C 82 9C 80 98 84 80 9F 84
-4DE6 98 FF
+4DD6 80 80 A0 A0 A0 80 A0 A0 A0 80 A0 A0
+4DE2 A0 80 A0 A0 80 FF
 ; 奥行き/8ごとの、小屋を描く行(FFhは描かない)
 4A01 FF FF FF FF FF FF FF FF FF FF FF FF
 4A0D FF FF 05 05
@@ -4764,7 +4752,7 @@
 4E70 03 03 03 03 03 02 02 02 02 02 02 02
 4E7C 01 01 01 01
 4E80 01 01 01 01 01
-; 背景の全周の絵 段0(後ろに頭の29列)
+; 74〜123列は対岸に木の茂る湖、155〜215列は雪をかぶった山、239〜267列は鉄塔。背景の全周の絵 段0(後ろに頭の29列)
 5001 00 00 00 00 0C 0A 0A 0A 0A 09 09 09
 500D 09 0A 0A 0A
 5011 0A 0C 00 00 00 00 00 00 00 00 00 00
@@ -4776,28 +4764,28 @@
 5041 C0 60 20 60 40 C0 80 00 00 00 00 00
 504D 00 00 00 00
 5051 00 00 00 00 00 00 00 00 00 00 00 00
-505D 00 00 00 80
-5061 80 80 80 80 80 80 80 00 80 80 80 80
-506D 80 80 80 00
+505D 00 00 00 00
+5061 00 00 00 00 00 00 00 00 00 00 00 00
+506D 00 00 00 00
 5071 00 00 00 00 00 00 00 00 00 00 00 00
 507D 00 00 00 00
 5081 00 18 24 42 42 42 24 18 00 00 00 00
-508D 00 00 00 00
-5091 00 00 00 80 C0 40 40 40 40 C0 00 00
-509D 00 C0 40 40
-50A1 70 90 10 10 10 30 60 40 C0 C0 00 00
-50AD 00 00 00 00
-50B1 80 C0 40 C0 80 00 00 00 00 00 00 00
-50BD 00 00 00 00
-50C1 00 00 00 00 00 00 00 00 00 00 00 00
-50CD 00 00 00 00
+508D 00 00 00 80
+5091 80 80 80 80 80 80 00 00 00 00 00 00
+509D 00 00 00 00
+50A1 00 00 00 00 00 80 80 80 80 80 C0 C0
+50AD 40 C0 60 A0
+50B1 60 B0 70 98 18 AC 46 92 42 82 52 82
+50BD 46 9C 28 98
+50C1 50 B0 60 A0 60 C0 40 C0 C0 80 80 80
+50CD 80 80 00 00
 50D1 00 00 00 00 00 00 00 00 00 00 00 00
 50DD 00 80 80 E0
 50E1 A0 20 20 20 60 C0 80 80 80 00 00 00
-50ED 00 00 00 00
-50F1 0C 0A 0A 0A 09 09 09 0A 0A 0A 0C 00
-50FD 00 00 00 00
-5101 00 00 00 00 00 00 00 00 00 00 00 00
+50ED 00 00 00 40
+50F1 4C EA 4A 4A 49 49 89 8A 8A 8A 0C 00
+50FD 00 80 80 80
+5101 80 80 C0 80 80 80 00 00 00 00 00 00
 510D 00 00 00 00
 5111 00 00 00 00 00 00 00 00 00 00 00 00
 511D 00 00 00 00
@@ -4842,31 +4830,31 @@
 532D C4 D5 EC E4
 5331 C6 84 C4 C4 E5 C4 D4 EE E4 B4 FD A5
 533D D7 FF D6 86
-5341 C2 82 F3 FA E6 D2 EB C3 E2 F2 E2 92
-534D FA B6 D2 8A
-5351 C2 82 C2 82 C3 81 C1 C1 E9 E5 D3 E9
-535D C1 C1 E1 C1
-5361 E0 F0 E0 D2 E9 E4 D3 81 C1 C0 E0 E4
-536D D2 89 E5 B3
-5371 F9 A7 D2 8A C2 C2 EA E6 D2 EA E6 96
+5341 C2 82 F3 FA E6 D2 EB C3 E2 F2 AC D4
+534D AC 94 8C C4
+5351 C2 D6 D2 D2 95 81 81 A2 A6 A4 84 84
+535D 84 94 D2 D2
+5361 D6 D1 C1 C5 81 82 82 82 A4 A4 84 94
+536D 94 D4 D4 C2
+5371 C6 C2 82 A5 A1 A2 92 84 9C 84 FC 84
 537D CC 84 C4 E6
-5381 C2 D2 EE E4 D4 8C EC 98 C8 88 C8 E8
-538D C8 8C CC AE
-5391 FB F9 EB 89 C8 8C D5 FC F4 9F F9 BB
-539D DF E9 C8 A8
-53A1 FE A4 E4 F4 E5 94 CC A6 D4 FD D7 C6
-53AD E6 E6 F7 FD
-53B1 ED 9C C9 88 CD 87 C7 C6 E4 E4 D4 8C
-53BD E4 B4 F4 A4
-53C1 D4 FC D6 A2 FA A6 C6 E6 C2 92 FA 93
-53CD C1 89 E5 B3
-53D1 F9 A7 F2 FA E6 96 FE 92 D2 FE F6 B6
+5381 C2 D2 EE E4 D4 8C EC 98 C8 8A CA EA
+538D C9 8D CF AE
+5391 FB F8 EA 88 C9 8D D7 FD F7 9E FA BA
+539D DE EA CA AA
+53A1 FF A7 E5 F7 E5 97 CD A6 D5 FE D7 C6
+53AD E7 E6 F7 FE
+53B1 ED 9E C9 8A CD 86 C7 C6 E5 E6 D5 8E
+53BD E5 B6 F5 A6
+53C1 D5 FE D7 A2 FB A6 C7 E6 C3 92 FB 92
+53CD C1 8B E5 B3
+53D1 F9 A7 F3 FA E6 96 FE 92 D2 FE F6 B6
 53DD FF A5 C4 E6
 53E1 C4 C4 E4 E5 D4 8C E6 DC E9 EF DA FE
-53ED DC A8 F8 A8
-53F1 D8 88 E8 98 D0 98 C8 E8 E8 98 F8 B0
-53FD D0 90 F0 B0
-5401 F0 B0 D0 F8 D0 90 F8 D8 88 D8 F8 B0
+53ED DC A8 F8 A9
+53F1 DF 89 EF 99 D1 99 CA EA EA 9A FD B5
+53FD D5 92 F2 B2
+5401 F2 BE D3 FE D2 90 F9 D9 89 DA F9 B1
 540D FF AB FF F8
 5411 F0 B0 90 B0 90 F0 D0 FC AC 84 FC F0
 541D F8 D8 88 D8
@@ -4915,33 +4903,33 @@
 5B6D 00 FE FD FD FE 00 00 00 01 02 02 01
 5B79 00 00 00 00 00 00 00 00 00 00 00 00
 5B85 01 01
-; 曲率-6〜6の一定曲率のずれ
-5C01 88 D6 E8 EE F4 F4 F4 FA FA FA FA FA
-5C0D FA FA FA FA
-5C11 9C DD EC F1 F6 F6 F6 FB FB FB FB FB
-5C1D FB FB FB FB
-5C21 B0 E4 F0 F4 F8 F8 F8 FC FC FC FC FC
-5C2D FC FC FC FC
-5C31 C4 EB F4 F7 FA FA FA FD FD FD FD FD
-5C3D FD FD FD FD
-5C41 D8 F2 F8 FA FC FC FC FE FE FE FE FE
-5C4D FE FE FE FE
-5C51 EC F9 FC FD FE FE FE FF FF FF FF FF
-5C5D FF FF FF FF
-5C61 00 00 00 00 00 00 00 00 00 00 00 00
-5C6D 00 00 00 00
-5C71 14 07 04 03 02 02 02 01 01 01 01 01
-5C7D 01 01 01 01
-5C81 28 0E 08 06 04 04 04 02 02 02 02 02
-5C8D 02 02 02 02
-5C91 3C 15 0C 09 06 06 06 03 03 03 03 03
-5C9D 03 03 03 03
-5CA1 50 1C 10 0C 08 08 08 04 04 04 04 04
-5CAD 04 04 04 04
-5CB1 64 23 14 0F 0A 0A 0A 05 05 05 05 05
-5CBD 05 05 05 05
-5CC1 78 2A 18 12 0C 0C 0C 06 06 06 06 06
-5CCD 06 06 06 06
+; 曲率-6〜6の一定曲率のずれ。全行に81hを先に足し、CENSの入力に合わせる。
+5C01 09 57 69 6F 75 75 75 7B 7B 7B 7B 7B
+5C0D 7B 7B 7B 7B
+5C11 1D 5E 6D 72 77 77 77 7C 7C 7C 7C 7C
+5C1D 7C 7C 7C 7C
+5C21 31 65 71 75 79 79 79 7D 7D 7D 7D 7D
+5C2D 7D 7D 7D 7D
+5C31 45 6C 75 78 7B 7B 7B 7E 7E 7E 7E 7E
+5C3D 7E 7E 7E 7E
+5C41 59 73 79 7B 7D 7D 7D 7F 7F 7F 7F 7F
+5C4D 7F 7F 7F 7F
+5C51 6D 7A 7D 7E 7F 7F 7F 80 80 80 80 80
+5C5D 80 80 80 80
+5C61 81 81 81 81 81 81 81 81 81 81 81 81
+5C6D 81 81 81 81
+5C71 95 88 85 84 83 83 83 82 82 82 82 82
+5C7D 82 82 82 82
+5C81 A9 8F 89 87 85 85 85 83 83 83 83 83
+5C8D 83 83 83 83
+5C91 BD 96 8D 8A 87 87 87 84 84 84 84 84
+5C9D 84 84 84 84
+5CA1 D1 9D 91 8D 89 89 89 85 85 85 85 85
+5CAD 85 85 85 85
+5CB1 E5 A4 95 90 8B 8B 8B 86 86 86 86 86
+5CBD 86 86 86 86
+5CC1 F9 AB 99 93 8D 8D 8D 87 87 87 87 87
+5CCD 87 87 87 87
 ; 段差応答の表(奥行き16uごと)
 5D01 10 FF 4D 0B 0F 4E 08 1A 4E 06 22 4E
 5D0D 05 28 4E 04
@@ -5114,3 +5102,6 @@
 262F 11 7E     ; LIDL 7E
 2631 52        ; STD
 2632 37        ; RTN
+; 速度バーの点灯パターン（横14列）。
+4DE8 B0 B0 B0 80 B8 B8 B8 80 BC BC BC 80
+4DF4 BE BE
