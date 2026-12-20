@@ -56,7 +56,7 @@ def test_routines_listed_for_pc1261_only():
     assert set(norom1261.ROUTINES) == set(romsyms.ROUTINES_1261)
     table = routines.for_machine(_hle())
     assert {r.addr for r in table.values()} == set(romsyms.ROUTINES_1261.values())
-    assert all(r.family == "1261" and r.builtin for r in table.values())
+    assert all(r.family == "1261" for r in table.values())
     m = _hle()
     m.norom = False  # ROMのある本体では使わない
     assert not routines.for_machine(m)

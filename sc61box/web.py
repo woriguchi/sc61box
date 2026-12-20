@@ -117,7 +117,7 @@ def cload_and_run(app: App) -> None:
 
 
 # リンク(ページのURLの?load=)で読み込めるファイルと、大きさの上限(バイト)
-LINK_LIMITS = {".bas": 1 << 20, ".hex": 1 << 20, ".wav": 32 << 20}
+LINK_LIMITS = {".bas": 1 << 20, ".hex": 1 << 20, ".dmp": 1 << 20, ".wav": 32 << 20}
 
 
 def _split(url: str) -> urllib.parse.SplitResult | None:

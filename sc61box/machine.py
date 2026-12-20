@@ -29,6 +29,7 @@ import hashlib
 import json
 import os
 import random
+import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
@@ -289,18 +290,41 @@ class RomNotFound(FileNotFoundError):
     pass
 
 
-def find_rom(name: str) -> str:
-    """ROMファイルを探す。SC61BOX_ROM(前の名前のPC1251_ROMも)、./rom、エミュレータの
-    rom/、データのフォルダ(~/.sc61box)の順"""
+def rom_dirs() -> list[str]:
+    """ROMを探すフォルダ。SC61BOX_ROM(前の名前のPC1251_ROMも)、./rom、エミュレータのrom/、
+    データのフォルダ(~/.sc61box)の順"""
     dirs = [
         paths.env("ROM"),
         "rom",
         os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "rom"),
         paths.data_dir(),
     ]
-    for d in dirs:
-        if d and os.path.exists(os.path.join(d, name)):
-            return os.path.join(d, name)
+    return [d for d in dirs if d]
+
+
+def rom_alias(file: str) -> str | None:
+    """ROMのファイルを置く名前。機種の名前で付けたもの(PC-1255のcpu-1255.romなど)は、その機種が
+    使うROMの名前(cpu-1251.rom)にする。ROMの名前でなければNone"""
+    m = re.fullmatch(r"(cpu|bas)-(\w+)\.rom", file.lower())
+    if m is None or m[2] not in MODELS:
+        return None
+    return MODELS[m[2]].roms[0 if m[1] == "cpu" else 1]
+
+
+def rom_by_size(size: int, model: Model, taken: Sequence[str] = ()) -> str | None:
+    """大きさがmodelの内部ROMかBASIC ROMとちょうど同じなら、そのROMの名前。takenにある名前は除く"""
+    return next((n for n in model.roms if size == rom_size(n) and n not in taken), None)
+
+
+def find_rom(name: str) -> str:
+    """ROMファイルを探す(rom_dirsの順)。機種の名前で付けたもの(cpu-1255.romなど)も探す"""
+    names = [name] + [
+        f"{name[:4]}{m}.rom" for m in MODELS if rom_alias(f"{name[:4]}{m}.rom") == name
+    ]
+    for d in rom_dirs():
+        for n in dict.fromkeys(names):
+            if os.path.exists(os.path.join(d, n)):
+                return os.path.join(d, n)
     model = name[4:-4]  # "cpu-1251.rom"の"1251"
     kb = rom_size(f"bas-{model}.rom") // 1024
     raise RomNotFound(

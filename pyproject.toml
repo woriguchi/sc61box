@@ -1,6 +1,6 @@
 [project]
 name = "sc61box"
-version = "0.7.10"
+version = "0.7.11"
 description = "SHARPのポケコン(PC-1251/1245/1261/1350)のエミュレータ(ROMなしでBASICとマシン語が動き、ROMを置けばそのROMで動く)"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -41,6 +41,10 @@ ignore = ["E731"]
 [tool.ruff.lint.per-file-ignores]
 # レジスタ名(I、Lなど)をそのまま定数名にしている
 "sc61box/sc61860.py" = ["E741"]
+
+[tool.ruff.lint.isort]
+# jsはPyodideのモジュール。リポジトリのjs/(ブラウザ版)と取り違えないようにする
+known-third-party = ["js"]
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["typer.Option", "typer.Argument"]

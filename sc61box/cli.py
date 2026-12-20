@@ -98,11 +98,6 @@ def make_cli() -> typer.Typer:
             "--list-routines",
             help=tr("cli.list_rom_routine_stand"),
         ),
-        new_routine: str | None = typer.Option(
-            None,
-            "--new-routine",
-            help=tr("cli.create_file_start_rom"),
-        ),
         version_: bool = typer.Option(
             False,
             "--version",
@@ -131,7 +126,7 @@ def make_cli() -> typer.Typer:
             tape=tape_,
             state=state,
         )
-        start(args, export, check_routines, new_routine, list_routines)
+        start(args, export, check_routines, list_routines)
 
     return app
 
@@ -140,11 +135,10 @@ def start(
     args: Options,
     export: str | None = None,
     check_routines: str | None = None,
-    new_routine: str | None = None,
     list_routines: bool = False,
 ) -> None:
     """オプションを確かめて起動する。exportがあれば、保存したRAMのBASICを書き出して終わる。
-    check_routinesとnew_routineは、代替ROMルーチンを比べるか書き始めて終わる(_routine_tool)。
+    check_routinesとlist_routinesは、代替ROMルーチンを比べるか一覧を出して終わる(_routine_tool)。
     前の名前のデータのフォルダ(~/.pc1251)があれば、新しい名前(~/.sc61box)に移す"""
     old = paths.old_data_dir()
     if old is not None and paths.migrate():
@@ -166,10 +160,8 @@ def start(
         raise typer.Exit(2)
     if MODELS[model].family != "1350":
         args.card = card = 0
-    for line in routines.load_user():
-        typer.echo(line, err=True)
-    if check_routines is not None or new_routine is not None or list_routines:
-        _routine_tool(model, check_routines, new_routine, list_routines)
+    if check_routines is not None or list_routines:
+        _routine_tool(model, check_routines, list_routines)
         return
     if export is not None:
         # 起動のときと同じにROMを使うかを決め、そのときに保存するRAMのファイルを読む
@@ -189,27 +181,13 @@ def start(
         raise typer.Exit(1) from e
 
 
-def _routine_tool(model: str, check: str | None, new: str | None, show: bool = False) -> None:
-    """--list-routinesで一覧を出すか、--new-routineでファイルを作るか、--check-routinesでROMの
-    ある本体と比べる"""
+def _routine_tool(model: str, check: str | None, show: bool = False) -> None:
+    """--list-routinesで一覧を出すか、--check-routinesでROMのある本体と比べる"""
     if routines.family_of(model) is None:
         typer.echo(tr("common.model_has_no_rom", model=model), err=True)
         raise typer.Exit(2)
     if show:
         typer.echo(routine_list_text(model))
-        return
-    if new is not None:
-        at, _, name = new.partition(":")
-        try:
-            addr = int(at.strip().removeprefix("&").removeprefix("0x"), 16)
-            path = routines.write_template(model, addr, name.strip())
-        except FileExistsError as e:
-            typer.echo(tr("cli.already_exists", path=e.filename), err=True)
-            raise typer.Exit(1) from e
-        except ValueError as e:
-            typer.echo(tr("cli.write_address_hex_name", text=new), err=True)
-            raise typer.Exit(2) from e
-        typer.echo(path)
         return
     assert check is not None
     try:
@@ -220,26 +198,14 @@ def _routine_tool(model: str, check: str | None, new: str | None, show: bool = F
     except RomNotFound as e:
         typer.echo(str(e), err=True)
         raise typer.Exit(1) from e
-    if not reports:
-        typer.echo(tr("cli.no_stand_ins_compare", folder=routines.user_folder()))
-        return
     typer.echo(routinecheck.report_text(reports))
     if not all(r.ok for r in reports):
         raise typer.Exit(1)
 
 
 def routine_list_text(model: str) -> str:
-    """--list-routinesの一覧(番地、名前、使うか、書いたファイル、使わない理由)"""
-    lines = []
-    for r, why in routines.listing(model):
-        where = tr("common.builtin") if r.builtin else r.source
-        mode = f" {r.mode}" if r.mode else ""
-        if why:
-            lines.append(tr("cli.addr_name_mode_where", addr=r.addr, name=r.name,
-                            mode=mode, where=where, why=why))  # fmt: skip
-        else:
-            lines.append(f"OK  {r.addr:04X} {r.name}{mode} {where}")
-    return "\n".join(lines)
+    """--list-routinesの一覧(番地、名前、働き)"""
+    return "\n".join(f"{r.addr:04X} {r.name}  {tr(r.what)}" for r in routines.listing(model))
 
 
 def _asked_language(argv: list[str]) -> str | None:

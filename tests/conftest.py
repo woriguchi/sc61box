@@ -84,6 +84,8 @@ def pytest_collection_modifyitems(config, items):
                 "test_autotype",
                 "test_display",
                 "test_web",
+                "test_rom_files",
+                "test_dmp",
             )
             or f"{item.module.__name__}::{item.name}" in NO_ROM_NEEDED
         ):

@@ -18,7 +18,7 @@ The user guide, starting from installation on macOS and Windows, is [`doc/manual
 
 ## In the browser
 
-You can also use sc61box without installing it, by opening [https://sc61box.github.io/](https://sc61box.github.io/) in a browser. The browser version runs without a ROM only; recording and running a real ROM are not available there. A gamepad works once it is connected and one of its buttons is pressed. The RAM of each model is saved in the browser. Once opened, it also works offline and can be added to the home screen.
+You can also use sc61box without installing it, by opening [https://sc61box.github.io/](https://sc61box.github.io/) in a browser. The browser version runs without a ROM; if you load ROM files read from a real machine with Load file, it runs with the ROM (the ROM is kept only in that browser). Recording is also available. A gamepad works once it is connected and one of its buttons is pressed. The RAM of each model is saved in the browser. Once opened, it also works offline and can be added to the home screen.
 
 ## Installing
 
@@ -41,7 +41,7 @@ These are the main differences from running with the ROM. The user guide covers 
 - Machine code that calls a ROM routine works only if the emulator has a stand-in ROM routine for it. If there is none, a warning is shown and the program stops. Programs marked `# norom: off` are left out of the program list.
 - Programs that read data from ROM addresses do not work correctly without the ROM, because apart from the font and a few tables those addresses do not hold the ROM's contents.
 
-With `--no-basic`, the emulator shows only the machine-code workbench next to the machine, without BASIC. Writing your own stand-ins for ROM routines is described in `doc/norom.md`.
+With `--no-basic`, the emulator shows only the machine-code workbench next to the machine, without BASIC.
 
 ## Using the ROM
 
@@ -59,6 +59,8 @@ The ROM is Sharp's copyrighted work, so it is not included. To run the real BASI
 | `bas-1350.rom` | PC-1350: the BASIC ROM | 32768 bytes |
 
 For example, if you cloned into `~/src`, the files are `~/src/sc61box/rom/cpu-1251.rom` and `~/src/sc61box/rom/bas-1251.rom`.
+
+You can also drag and drop the ROM files onto the window. They are put in `.sc61box` in your home folder under the names above and are used from the next start. A file with another name is taken as the internal ROM or the BASIC ROM of the current model when its size matches exactly. Names such as `cpu-1255.rom` for a PC-1255 are fine too.
 
 yagshi's page "[Extracting ROM Data](https://www.oit.ac.jp/rd/labs/kobayashi-lab/~yagshi/old_web/misc/pocketcom/extrom.html)" (in Japanese) describes how to do it on a PC-1251, and "[SHARP PC-1245/50/51/55 の使い方](https://ht-deko.com/pc1245/)" (ht-deko.com, in Japanese) on a PC-1245. To keep the ROM elsewhere, set the environment variable `SC61BOX_ROM` to that folder. The window title ends with "(ROM BASIC)" when the ROM is used and "(ROM-less BASIC)" when it is not.
 
@@ -105,7 +107,7 @@ On exit the RAM is saved to `~/.sc61box/ram.bin` (`ram-1245.bin` for the PC-1245
 The [English guide](doc/guide.en.md) describes the rest:
 
 - the display language
-- loading BASIC text (`.bas`) and hex dumps (`.hex`) from the program list, and where to put programs
+- loading BASIC text (`.bas`) and hex dumps (`.hex`, or `.dmp` from PokecomGO+) from the program list, and where to put programs
 - the keys and the gamepad
 - the bundled programs (Breakout, the PC-Interpreter), the printer and cassette audio (wav)
 - running as a PC-1250, PC-1255, PC-1245, PC-1261 or PC-1350
@@ -143,7 +145,7 @@ This emulator was written with reference to the following emulators. Many thanks
 - [MAME](https://github.com/mamedev/mame)
 - [PockEmul](https://github.com/paulie-g/PockEmul)
 - [PokecomGO](https://github.com/digihori/pokecom)
-- [Pokecom GO Plus](https://github.com/digihori/pokecom-go-plus)
+- [Pokecom SC61 Studio / Player (Pokecom GO Plus)](https://github.com/digihori/pokecom-go-plus)
 
 ## Rights
 

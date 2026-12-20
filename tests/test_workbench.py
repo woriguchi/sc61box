@@ -510,7 +510,7 @@ def test_export_keeps_code_after_zeros(tmp_path, monkeypatch):
     b.start = 0xC000
     assert b.export_ranges() == [(0xC000, 0xC027), (0xC300, 0xC301)]
     app.bench_export()
-    path = next(tmp_path.rglob("dump-*.hex"))
+    path = next(tmp_path.rglob("dump-*.dmp"))
     blocks, errors = programs.parse_hex(path.read_text(encoding="utf-8"))
     assert not errors
     got = {a + i: v for a, data in blocks for i, v in enumerate(data)}
@@ -528,8 +528,8 @@ def test_menu_paste_and_export_use_bench(tmp_path, monkeypatch):
     actions["クリップボードからダンプを貼り付ける"]()
     assert bytes(app.m.mem[0xC000:0xC007]) == bytes.fromhex("027F10F8005237")
     assert not app.typer.busy  # 本体のキーとして打っていない
-    actions["ダンプをファイル(.hex)に書き出す"]()
-    assert list(tmp_path.rglob("dump-*.hex"))
+    actions["ダンプをファイル(.dmp)に書き出す"]()
+    assert list(tmp_path.rglob("dump-*.dmp"))
     app.close()
 
 
@@ -645,7 +645,7 @@ def test_export_keeps_start_address(tmp_path, monkeypatch):
     b.start = 0xC100
     app.bench_export()
     app.close()
-    path = next(tmp_path.rglob("dump-*.hex"))
+    path = next(tmp_path.rglob("dump-*.dmp"))
     assert "# run: CALL &C100" in path.read_text(encoding="utf-8")
     app = make_app(scale=0.5, frames=2, norom=True, basic=False)
     assert app.bench is not None
@@ -1342,7 +1342,7 @@ def test_dump_list_export_reloads(tmp_path, monkeypatch):
     assert b is not None
     b.paste(_hex_lines(0xC000, JUMP_OVER_ZEROS))
     _key(app, pygame.K_e, "e", pygame.KMOD_CTRL | pygame.KMOD_SHIFT)
-    path = next(tmp_path.rglob("dumplist-*.hex"))
+    path = next(tmp_path.rglob("dumplist-*.dmp"))
     text = path.read_text(encoding="utf-8")
     lines = [ln for ln in text.splitlines() if ln[:1] not in (";", "#")]
     assert lines[0] == "C000 79C0200000000000:59"
@@ -1410,7 +1410,7 @@ def test_span_field_typing(monkeypatch, tmp_path):
     assert b.cursor == cursor and app.m.mem[0xC003] == 0
     app.frame()
     app.bench_export(listing=True)
-    text = next(tmp_path.rglob("dumplist-*.hex")).read_text(encoding="utf-8")
+    text = next(tmp_path.rglob("dumplist-*.dmp")).read_text(encoding="utf-8")
     assert "C000 0201370000000000:3A\nC008 0000000000000000:00\n" in text
     info = b.save()
     m2, b2 = bench()

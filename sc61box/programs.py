@@ -17,9 +17,12 @@
 
     *.bas  BASICのプログラム(テキスト)。PROモードでNEWしてから打ち込む
     *.hex  16進ダンプ。「番地 データ」の行をRAMにそのまま書く。行末の「:チェックサム」は
-           読み飛ばし、「;」から後ろはコメント。YASM61860の「c000 : 12 34 … : 5a」も読める
+           バイトの和の下2桁と比べ、「;」と「#」から後ろはコメント。番地のあとの「:」(「C000:12」)、
+           YASM61860の「c000 : 12 34 … : 5a」も読める
+    *.dmp  PokecomGO+のダンプ(PGP Memory Dump)。.hexと同じに読むが、行末の「:XX」は確かめない
+           (PGPは計算のしかたを決めていない)
 
-同じ名前の.basと.hexは1本のプログラムにまとめ、NEWしてからダンプを書き、BASICを打ち込む
+同じ名前の.basと.hex(.dmp)は1本のプログラムにまとめ、NEWしてからダンプを書き、BASICを打ち込む
 (NEWは固定変数も消すので、固定変数の範囲にかかるダンプも残る)。
 
 「#」で始まる行はコメントで、次の指示を書ける。
@@ -64,7 +67,19 @@ from .i18n import tr
 from .keytype import stored_len
 from .machine import BASE_MODEL, MODELS, ram_span
 
-EXTS = (".bas", ".hex")
+DUMP_EXTS = (".hex", ".dmp")  # 16進ダンプ
+EXTS = (".bas", *DUMP_EXTS)
+
+
+def is_dump(path: str) -> bool:
+    """16進ダンプ(.hexか.dmp)のファイルか"""
+    return path.lower().endswith(DUMP_EXTS)
+
+
+def checks_sum(path: str) -> bool:
+    """行末の「:XX」をバイトの和と比べるか(.dmpは比べない)"""
+    return not path.lower().endswith(".dmp")
+
 
 # BASICのPOKEの番地(&のついた16進か、10進の数で書いたもの)
 POKE_RE = re.compile(r"POKE\s*(&[0-9A-F]{1,4}|[0-9]{1,5})\b")
@@ -296,24 +311,28 @@ def data_line(spans: list[tuple[int, int]]) -> str:
 YASM_LINE = re.compile(r"([0-9A-Fa-f]{4}) : (.*)")
 
 
-def parse_hex(text: str, where: str = "") -> tuple[list[tuple[int, bytes]], list[str]]:
-    """「C200 04F1F9...[:チェックサム]」の行を読む。番地だけの行や空行は飛ばす。
-    「:」があれば、そのあとのチェックサム(バイトの和の下2桁)が合わない行や、16進表記2桁で
-    ない行はエラーにする"""
+def parse_hex(
+    text: str, where: str = "", check: bool = True
+) -> tuple[list[tuple[int, bytes]], list[str]]:
+    """「C200 04F1F9...[:チェックサム]」の行を読む。番地とデータのあいだは空白か「:」。番地だけの
+    行や空行は飛ばす。「:」があれば、そのあとが16進表記2桁でない行はエラーにする。checkなら、
+    チェックサム(バイトの和の下2桁)が合わない行もエラーにする"""
     blocks: list[tuple[int, bytes]] = []
     errors: list[str] = []
     for n, raw in enumerate(text.splitlines(), 1):
-        line = raw.split(";", 1)[0].strip()
-        if not line or line.startswith("#"):
+        line = raw.split(";", 1)[0].split("#", 1)[0].strip()
+        if not line:
             continue
         yasm = YASM_LINE.fullmatch(line)
         if yasm:
             head, body = yasm[1], yasm[2]
         else:
-            parts = line.split(None, 1)
-            if len(parts) != 2:
+            head = re.split(r"[\s:]", line, maxsplit=1)[0]
+            body = line[len(head) :].lstrip()
+            if body.startswith(":"):  # 「C000: 12」「C000:12」
+                body = body[1:].lstrip()
+            if not body:
                 continue
-            head, body = parts[0].rstrip(":"), parts[1]
         try:
             addr = int(head, 16)
             if yasm:
@@ -341,7 +360,7 @@ def parse_hex(text: str, where: str = "") -> tuple[list[tuple[int, bytes]], list
                    where=where, line=n, text=line[:30])
             )  # fmt: skip
             continue
-        if colon and sum(data) & 0xFF != int(total, 16):
+        if check and colon and sum(data) & 0xFF != int(total, 16):
             errors.append(
                 tr("programs.line_has_wrong_checksum",
                    where=where, line=n, sum=sum(data) & 0xFF, text=line[:30])
@@ -407,7 +426,7 @@ def _add_hex(prog: Program, spec: str, near: str, key: str = "hex") -> None:
         except (OSError, UnicodeDecodeError) as e:
             prog.errors.append(tr("programs.cannot_read", key=key, name=name, error=e))
             return
-        blocks, errors = parse_hex(text, name + " ")
+        blocks, errors = parse_hex(text, name + " ", checks_sum(name))
         # 使うダンプに書いた# data: の範囲も取り込む(ほかの指示は使う側で書く)
         for line in text.splitlines():
             d = _directive(line.strip()) if line.strip().startswith("#") else None
@@ -478,8 +497,8 @@ def _read_into(prog: Program, path: str) -> None:
                 setattr(prog, d[0], old + "\n" + d[1] if old else d[1])
             elif d and not getattr(prog, d[0]):
                 setattr(prog, d[0], d[1])
-    if path.lower().endswith(".hex"):
-        blocks, errors = parse_hex(text, os.path.basename(path) + " ")
+    if is_dump(path):
+        blocks, errors = parse_hex(text, os.path.basename(path) + " ", checks_sum(path))
         prog.blocks.extend(blocks)
         prog.errors.extend(errors)
     else:
@@ -489,15 +508,15 @@ def _read_into(prog: Program, path: str) -> None:
 
 
 def load_program(path: str) -> Program:
-    """1本のプログラムを読む。同じ名前の.bas/.hexがあれば組にする"""
+    """1本のプログラムを読む。同じ名前の.bas/.hex/.dmpがあれば組にする"""
     base, _ext = os.path.splitext(os.path.abspath(path))
     prog = Program(name=os.path.basename(base))
-    paths = [p for p in (base + ".hex", base + ".bas") if os.path.exists(p)]
+    paths = [p for p in (base + ".hex", base + ".dmp", base + ".bas") if os.path.exists(p)]
     if not paths:  # 拡張子の違うテキスト(.txtなど)はBASICとして読む
         paths = [path]
     for p in paths:
         prog.paths.append(p)
-        if p.lower().endswith(".hex"):
+        if is_dump(p):
             prog.links.append(f"hex: {os.path.basename(p)}")
         _read_into(prog, p)
     prog.title = prog.title or prog.name
@@ -602,7 +621,7 @@ def scan(dirs: list[str] | None = None) -> list[Program]:
                     seen[key] = os.path.join(d, sub, f)
     progs = [load_program(p) for _, p in sorted(seen.items())]
     # ほかのプログラムが# hex:・# after:で使うだけのダンプは出さない(同じ名前の.basがあれば出す)
-    used = {os.path.realpath(x) for p in progs for x in p.paths[1:] if x.lower().endswith(".hex")}
+    used = {os.path.realpath(x) for p in progs for x in p.paths[1:] if is_dump(x)}
 
     def shown(p: Program) -> bool:
         has_bas = any(x.lower().endswith(".bas") for x in p.paths)

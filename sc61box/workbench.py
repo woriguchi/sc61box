@@ -79,14 +79,15 @@ def parse_dump(text: str) -> tuple[list[tuple[int | None, bytes, int | None]], i
     読める形
     - 本のダンプリスト: 「C000 027F10F800523700 12」(続きの行は番地なし)。
       チェックサムの前は「:」でもよい(「C000 027F10F800523700:12」)
-    - エミュレータの.hex: 「C000 02 7F 10 F8 ; 注釈」
+    - エミュレータの.hex・.dmp: 「C000 02 7F 10 F8 ; 注釈」「C000:027F」(「#」から後ろも注釈)
     """
     rows: list[tuple[int | None, bytes, int | None]] = []
     skipped = 0
     for raw in text.splitlines():
-        line = raw.split(";", 1)[0].strip()
-        if not line or line.startswith("#"):
+        line = raw.split(";", 1)[0].split("#", 1)[0].strip()
+        if not line:
             continue
+        line = re.sub(r"^([0-9A-Fa-f]{4}):(?=\S)", r"\1 ", line)  # 「C000:027F」
         toks = line.split()
         addr = None
         if len(toks) >= 2 and HEX4.fullmatch(toks[0]):

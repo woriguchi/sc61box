@@ -47,7 +47,16 @@ from .autotype import Typer
 from .i18n import Text, tr
 from .keytype import keys_for, keys_for_program
 from .lcdtext import lcd_text
-from .machine import CLOCK, MODELS, RomNotFound, new_machine
+from .machine import (
+    CLOCK,
+    MODELS,
+    RomNotFound,
+    find_rom,
+    new_machine,
+    rom_alias,
+    rom_by_size,
+    rom_size,
+)
 from .number import reset_seed
 from .overlay import (
     BAR_H,
@@ -362,7 +371,8 @@ def parse_hexdump(path: str) -> list[tuple[int, bytes]]:
         text = open(path, encoding="utf-8").read()
     except (OSError, UnicodeDecodeError) as e:
         raise DumpError(f"{path}: {e}") from e
-    blocks, errors = programs.parse_hex(text, os.path.basename(path) + " ")
+    name = os.path.basename(path)
+    blocks, errors = programs.parse_hex(text, name + " ", programs.checks_sum(path))
     if errors:
         raise DumpError("\n".join(errors))
     return blocks
@@ -560,9 +570,6 @@ class App:
                 ),
                 10,
             )
-        notices = routines.notices()
-        if notices and self.m.norom:
-            self.say(tr("app.rom_routine_stand_ins", text=notices[0]), 10)
         self.save_ram = not args.fresh
         info = saved_info(self.ram_file) if self.save_ram else None
         apply_ram_top(self.m, info)
@@ -1555,7 +1562,7 @@ class App:
         v.say(tr("app.ideographic_full_stop").join(parts), 8)
 
     def bench_export(self, listing: bool = False) -> None:
-        """書き出す範囲のマシン語を、プログラムのフォルダに.hexで書き出す。逆アセンブルつきか、listingなら
+        """書き出す範囲のマシン語を、プログラムのフォルダに.dmpで書き出す。逆アセンブルつきか、listingなら
         本のダンプリストの形(8バイト:チェックサム)。どちらも読み込める"""
         b, v = self.bench, self.bench_view
         ranges = b.export_ranges()
@@ -1569,7 +1576,7 @@ class App:
             folder = os.path.join(programs.user_dir(), programs.model_dir(self.m.model.name))
             os.makedirs(folder, exist_ok=True)
             stem = "dumplist" if listing else "dump"
-            path = paths.unused_file(folder, f"{stem}-{time.strftime('%Y%m%d-%H%M%S')}", ".hex")
+            path = paths.unused_file(folder, f"{stem}-{time.strftime('%Y%m%d-%H%M%S')}", ".dmp")
             # 開始番地は# run:に書く(読み込むと、ROMなしではここから、ROMがあればこのCALLで動く)
             note = tr("app.exported_machine_code_workbench", where=where)
             # 自分で決めたデータの範囲は# data: に書く(読み込むと同じ指定になる)
@@ -2640,6 +2647,9 @@ class App:
         if os.path.splitext(path)[1].lower() in programs.EXTS:
             self.open_program(programs.load_program(path))
             return
+        if path.lower().endswith(".rom"):
+            self.put_rom(path)
+            return
         name = os.path.basename(path)
         if path.lower().endswith(".bin"):  # 置く番地がわからない
             self.say(tr("app.load_write_bin_name", name=name), 6)
@@ -2648,6 +2658,62 @@ class App:
             self.typer.add_text(open(path, encoding="utf-8").read())
         except (OSError, UnicodeDecodeError):
             self.say(tr("app.cannot_read_name", name=name), 4)
+
+    def put_rom(self, path: str) -> None:
+        """ROMのファイルを、データのフォルダに機種のROMの名前で置く(次に起動したときから使う)。
+        名前で決まらなければ、いまの機種の内部ROMかBASIC ROMと大きさがちょうど同じなら、
+        そのROMとみなす"""
+        file = os.path.basename(path)
+        model = self.m.model
+        try:
+            data = open(path, "rb").read()
+        except OSError:
+            self.say(tr("app.cannot_read_name", name=file), 4)
+            return
+        notes = []
+        name = rom_alias(file)
+        if name is None:
+            name = rom_by_size(len(data), model)
+            if name is None:
+                self.say(
+                    tr("app.rom_not_recognized", file=file, size=rom_size(model.roms[1]) // 1024), 6
+                )
+                return
+            notes.append(tr("app.rom_taken_as", file=file, name=name))
+        if len(data) < rom_size(name):
+            self.say(tr("app.rom_too_short", name=file, n=len(data), need=rom_size(name)), 6)
+            return
+        folder = paths.data_dir()
+        target = os.path.join(folder, name)
+        try:
+            os.makedirs(folder, exist_ok=True)
+            with open(target + ".tmp", "wb") as f:
+                f.write(data)
+            os.replace(target + ".tmp", target)
+        except OSError as e:
+            self.say(tr("app.rom_cannot_put", folder=_short(folder), error=e), 8)
+            return
+        notes.append(tr("app.rom_put", name=name, folder=_short(folder)))
+        if name in model.roms:
+            found = {}
+            for n in model.roms:
+                try:
+                    found[n] = find_rom(n)
+                except RomNotFound:
+                    pass
+            if found.get(name, target) != target:
+                notes.append(tr("app.rom_shadowed", path=_short(found[name])))
+            missing = [n for n in model.roms if n not in found]
+            if missing:
+                cpu, bas = model.roms
+                them = tr("common.ideographic_comma").join(missing)
+                notes.append(
+                    tr("app.rom_needs_pair",
+                       model=model.title, cpu=cpu, bas=bas, missing=them)
+                )  # fmt: skip
+            else:
+                notes.append(tr("app.rom_restart"))
+        self.say("\n".join(notes), 10)
 
     def say(self, text: str, seconds: float = 3.0) -> None:
         self.status = text
@@ -3097,7 +3163,7 @@ class App:
             r = basic.stalled
             self.say(
                 tr("app.stopped_stand_kept_waiting", name=r.name, addr=r.addr,
-                   file=os.path.basename(r.source) if r.source else tr("common.builtin")), 8,
+                   file=tr("common.builtin")), 8,
             )  # fmt: skip
             self.warning = routines.Stalled(r).text
             basic.stalled = None

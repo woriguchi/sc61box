@@ -229,7 +229,7 @@ def test_export_after_loading_with_rom(tmp_path, monkeypatch):
     b = app.bench
     assert b.start == 0xC000 and b.export_ranges() == [(0xC000, 0xC000 + len(code))]
     app.bench_export()
-    out = next((tmp_path / "out").rglob("dump-*.hex"))
+    out = next((tmp_path / "out").rglob("dump-*.dmp"))
     blocks, errors = programs.parse_hex(out.read_text("utf-8"))
     got = {a + i: v for a, d in blocks for i, v in enumerate(d)}
     assert not errors and bytes(got[0xC000 + i] for i in range(len(code))) == code
@@ -316,7 +316,7 @@ def test_export_line_in_pane(tmp_path, monkeypatch):
     rect = next(r for r, kind, _a in app.bench_view.hits if kind == "export")
     app.handle(ev(pygame.MOUSEBUTTONDOWN, button=1, pos=rect.center))
     app.handle(ev(pygame.MOUSEBUTTONUP, button=1, pos=rect.center))
-    assert list((tmp_path / "out").rglob("dump-*.hex"))
+    assert list((tmp_path / "out").rglob("dump-*.dmp"))
     app.close()
 
 
@@ -340,7 +340,7 @@ def test_export_button_stays_in_pane(tmp_path, monkeypatch, norom, count):
     assert pane.contains(rect) and rect.x == pane.x + 12
     app.handle(ev(pygame.MOUSEBUTTONDOWN, button=1, pos=rect.center))
     app.handle(ev(pygame.MOUSEBUTTONUP, button=1, pos=rect.center))
-    assert list((tmp_path / "out").rglob("dump-*.hex"))
+    assert list((tmp_path / "out").rglob("dump-*.dmp"))
     app.close()
 
 
@@ -354,7 +354,7 @@ def test_export_notice_fits(tmp_path, monkeypatch):
         app.bench.paste(_hex_text(0xC000 + 0x80 * k, JUMP_CODE))
     app.bench_export()
     v = app.bench_view
-    name = next((tmp_path / "out").rglob("dump-*.hex")).name
+    name = next((tmp_path / "out").rglob("dump-*.dmp")).name
     assert v.flash.startswith(f"{name}を書き出しました({12 * len(JUMP_CODE)}バイト)")
     shown = []
     real = v._text

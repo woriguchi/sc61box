@@ -105,8 +105,8 @@ MESSAGES: dict[str, dict[str, str | tuple[str, str]]] = {
         "en": "{c}J: step   {s}{c}J: step over (run a CALL until it returns)   {c}B: breakpoint",
     },
     "app.v_paste_dump_listing": {
-        "ja": "{c}V: ダンプリストや.hexを貼り付け   {c}Z: 取り消す   {s}{c}Z: やり直す",
-        "en": "{c}V: paste a dump listing or .hex   {c}Z: undo   {s}{c}Z: redo",
+        "ja": "{c}V: ダンプリストや.dmpを貼り付け   {c}Z: 取り消す   {s}{c}Z: やり直す",
+        "en": "{c}V: paste a dump listing or .dmp   {c}Z: undo   {s}{c}Z: redo",
     },
     "app.pageup_pagedown_one_screen": {
         "ja": (
@@ -118,17 +118,17 @@ MESSAGES: dict[str, dict[str, str | tuple[str, str]]] = {
         ),
     },
     "app.e_export_hex_e": {
-        "ja": "{c}E: .hexに書き出す   {s}{c}E: ダンプリストの形(8バイト:チェックサム)で書き出す",
-        "en": "{c}E: export to .hex   {s}{c}E: export as a dump list (8 bytes:checksum)",
+        "ja": "{c}E: .dmpに書き出す   {s}{c}E: ダンプリストの形(8バイト:チェックサム)で書き出す",
+        "en": "{c}E: export to .dmp   {s}{c}E: export as a dump list (8 bytes:checksum)",
     },
     "app.click_range_line_type": {
         "ja": (
-            "範囲の行をクリック: 書き出す範囲を入力   {c}O: プログラムの一覧(.hexのマシン語だけを"
-            "使う)"
+            "範囲の行をクリック: 書き出す範囲を入力   {c}O: プログラムの一覧(.hex・.dmpのマシン語"
+            "だけを使う)"
         ),
         "en": (
             "Click the range line: type the export range   {c}O: program list (only the machine "
-            "code of .hex files)"
+            "code of .hex and .dmp files)"
         ),
     },
     "app.while_running_keys_go": {
@@ -220,10 +220,6 @@ MESSAGES: dict[str, dict[str, str | tuple[str, str]]] = {
     "app.moved_data_folder_sc61box": {
         "ja": "データのフォルダを~/.sc61boxに移しました({old}はそこへのリンクです)",
         "en": "Moved the data folder to ~/.sc61box ({old} now links to it)",
-    },
-    "app.rom_routine_stand_ins": {
-        "ja": "代替ROMルーチン: {text}",
-        "en": "ROM routine stand-ins: {text}",
     },
     "app.not_found": {
         "ja": "{name}が見つかりません",
@@ -496,8 +492,8 @@ MESSAGES: dict[str, dict[str, str | tuple[str, str]]] = {
         "en": "Pause execution",
     },
     "app.export_dump_file_hex": {
-        "ja": "ダンプをファイル(.hex)に書き出す",
-        "en": "Export dump to file (.hex)",
+        "ja": "ダンプをファイル(.dmp)に書き出す",
+        "en": "Export dump to file (.dmp)",
     },
     "app.export_dump_list": {
         "ja": "ダンプリストの形で書き出す",
@@ -797,6 +793,47 @@ MESSAGES: dict[str, dict[str, str | tuple[str, str]]] = {
         "ja": "{name}を読み込むには、.basに「# bin: 名前.bin &C300」と書きます",
         "en": 'To load {name}, write "# bin: name.bin &C300" in a .bas',
     },
+    "app.rom_taken_as": {
+        "ja": "{file}を{name}として読み込みました",
+        "en": "Loaded {file} as {name}",
+    },
+    "app.rom_not_recognized": {
+        "ja": "{file}はROMとして使えません。8KBの内部ROMか{size}KBのBASIC ROMを選びます",
+        "en": (
+            "{file} cannot be used as a ROM. "
+            "Choose the 8 KB internal ROM or the {size} KB BASIC ROM"
+        ),
+    },
+    "app.rom_too_short": {
+        "ja": "{name}は{n}バイトしかありません({need}バイト要ります)",
+        "en": "{name} has only {n} bytes ({need} bytes are needed)",
+    },
+    "app.rom_needs_pair": {
+        "ja": (
+            "{model}には内部ROM({cpu})とBASIC ROM({bas})の両方が要ります。"
+            "{missing}も読み込んでください"
+        ),
+        "en": (
+            "{model} needs both the internal ROM ({cpu}) and the BASIC ROM ({bas}). "
+            "Load {missing} too"
+        ),
+    },
+    "app.rom_put": {
+        "ja": "{name}を{folder}に置きました",
+        "en": "Put {name} in {folder}",
+    },
+    "app.rom_restart": {
+        "ja": "起動し直すと、ROMを使って動きます",
+        "en": "Restart sc61box to run with the ROM",
+    },
+    "app.rom_shadowed": {
+        "ja": "ただし、先に見つかる{path}のほうを使います",
+        "en": "However, {path} is found first and is used instead",
+    },
+    "app.rom_cannot_put": {
+        "ja": "{folder}にROMを置けませんでした({error})",
+        "en": "Could not put the ROM in {folder} ({error})",
+    },
     "app.cannot_read_name": {
         "ja": "{name}を読めません",
         "en": "Cannot read {name}",
@@ -888,11 +925,11 @@ MESSAGES: dict[str, dict[str, str | tuple[str, str]]] = {
     "app.rom_less_basic_has": {
         "ja": (
             "ROMなしのBASICには、CALLで呼び出したROMの{addr:04X}番地のルーチンがないため、"
-            "実行を中止しました(代替ROMルーチンは--new-routine {addr:04X}で書き始められます)"
+            "実行を中止しました"
         ),
         "en": (
             "The ROM-less BASIC has no routine at ROM address {addr:04X} (called through CALL), "
-            "so execution stopped (start a stand-in with --new-routine {addr:04X})"
+            "so execution stopped"
         ),
     },
     "app.routine_rom_address_not": {
@@ -978,8 +1015,8 @@ MESSAGES: dict[str, dict[str, str | tuple[str, str]]] = {
         "en": "The file address (URL) in the link is not valid",
     },
     "app.web_link_types": {
-        "ja": "リンクで読み込めるのは.bas・.hex・.wavのファイルだけです",
-        "en": "Links can only load .bas, .hex and .wav files",
+        "ja": "リンクで読み込めるのは.bas・.hex・.dmp・.wavのファイルだけです",
+        "en": "Links can only load .bas, .hex, .dmp and .wav files",
     },
     "app.web_fetching_link": {
         "ja": "{name}を読み込んでいます",
@@ -1063,36 +1100,15 @@ MESSAGES: dict[str, dict[str, str | tuple[str, str]]] = {
         "en": "Loaded the RAM from your last visit. The program is protected by a password",
     },
     # ---- コマンドの引数(cli.py) ----
-    "cli.addr_name_mode_where": {
-        "ja": "--  {addr:04X} {name}{mode} {where}: {why}",
-        "en": "--  {addr:04X} {name}{mode} {where}: {why}",
-    },
-    "cli.already_exists": {
-        "ja": "{path}はもうあります",
-        "en": "{path} already exists",
-    },
     "cli.arrow_keys_press_number": {
         "ja": "矢印キーを数字キーの8・2・4・6として押す(⌘K/Ctrl+Kで切り替え)",
         "en": "Arrow keys press the number keys 8, 2, 4, 6 (toggle with ⌘K/Ctrl+K)",
     },
     "cli.compare_rom_routine_stand": {
-        "ja": (
-            "代替ROMルーチンを、ROMのある本体と比べて終わる。user(データのフォルダのroutinesに書い"
-            "たもの)、all、または名前をコンマで区切って書く"
-        ),
+        "ja": "代替ROMルーチンを、ROMのある本体と比べて終わる。allか、名前をコンマで区切って書く",
         "en": (
-            "compare ROM routine stand-ins with the machine with the ROM, then exit: user (those "
-            "in routines in the data folder), all, or names separated by commas"
-        ),
-    },
-    "cli.create_file_start_rom": {
-        "ja": (
-            "代替ROMルーチンを書き始めるファイルを、データのフォルダのroutinesに作って終わる。"
-            "番地(16進)か「番地:名前」で書く"
-        ),
-        "en": (
-            "create a file to start a ROM routine stand-in in routines in the data folder, then "
-            "exit: an address (hex) or ADDRESS:NAME"
+            "compare ROM routine stand-ins with the machine with the ROM, then exit: all, or names "
+            "separated by commas"
         ),
     },
     "cli.display_language_ja_en": {
@@ -1122,10 +1138,8 @@ MESSAGES: dict[str, dict[str, str | tuple[str, str]]] = {
         "en": "The language must be ja or en",
     },
     "cli.list_rom_routine_stand": {
-        "ja": "代替ROMルーチンの一覧(使うものと、使わないものと理由)を出して終わる",
-        "en": (
-            "list the ROM routine stand-ins (used ones, and unused ones with the reason), then exit"
-        ),
+        "ja": "代替ROMルーチンの一覧(番地、名前、働き)を出して終わる",
+        "en": "list the ROM routine stand-ins (address, name, what it does), then exit",
     },
     "cli.model_1250_1251_1255": {
         "ja": (
@@ -1145,17 +1159,13 @@ MESSAGES: dict[str, dict[str, str | tuple[str, str]]] = {
         "ja": "音を出さない",
         "en": "No sound",
     },
-    "cli.no_stand_ins_compare": {
-        "ja": "比べる代替ROMルーチンがありません({folder})",
-        "en": "No stand-ins to compare ({folder})",
-    },
     "cli.print_version_exit": {
         "ja": "版を出して終わる",
         "en": "Print the version and exit",
     },
     "cli.program_load_path_bas": {
-        "ja": "読み込むプログラム(.bas/.hexのパスか、プログラムのフォルダにある名前)",
-        "en": "Program to load (path to a .bas/.hex, or a name in the program folder)",
+        "ja": "読み込むプログラム(.bas/.hex/.dmpのパスか、プログラムのフォルダにある名前)",
+        "en": "Program to load (path to a .bas/.hex/.dmp, or a name in the program folder)",
     },
     "cli.ram_card_size_must": {
         "ja": "RAMカードの大きさは0、8、16のどれかです",
@@ -1206,10 +1216,6 @@ MESSAGES: dict[str, dict[str, str | tuple[str, str]]] = {
     "cli.without_rom_run_only": {
         "ja": "ROMなしのとき、BASICを付けずにマシン語の作業欄だけで動かす",
         "en": "Without the ROM, run only the machine-code panel, with no BASIC",
-    },
-    "cli.write_address_hex_name": {
-        "ja": "番地は16進で、名前は英字で書きます: {text}",
-        "en": "Write the address in hex and the name in letters: {text}",
     },
     "cli.write_hex_dump_address": {
         "ja": "16進ダンプ(番地 データ)をRAMに書き込む",
@@ -1411,8 +1417,8 @@ MESSAGES: dict[str, dict[str, str | tuple[str, str]]] = {
         "en": "Redo",
     },
     "bench.export_hex_e": {
-        "ja": ".hexに書き出す {c}E",
-        "en": "Export .hex {c}E",
+        "ja": ".dmpに書き出す {c}E",
+        "en": "Export .dmp {c}E",
     },
     "bench.dump_list": {
         "ja": "ダンプリスト",
@@ -1693,15 +1699,8 @@ MESSAGES: dict[str, dict[str, str | tuple[str, str]]] = {
         "en": "Stopped: jumped to the ROM routine {name} ({addr:04X}), not usable without ROM",
     },
     "bench.stopped_jumped_outside_ram": {
-        "ja": (
-            "RAMの外の{addr:04X}番地にジャンプしたため停止しました。"
-            "ROMなしでは使えません(ROMのルーチンなら、代替ROMルーチンを--new-routine "
-            "{addr:04X}で書き始められます)"
-        ),
-        "en": (
-            "Stopped: jumped to {addr:04X} outside RAM, not usable without ROM (if it is a ROM "
-            "routine, start a stand-in with --new-routine {addr:04X})"
-        ),
+        "ja": ("RAMの外の{addr:04X}番地にジャンプしたため停止しました。ROMなしでは使えません"),
+        "en": ("Stopped: jumped to {addr:04X} outside RAM, not usable without ROM"),
     },
     "bench.no_mark_here": {
         "ja": "指定はありません",
@@ -1976,34 +1975,6 @@ MESSAGES: dict[str, dict[str, str | tuple[str, str]]] = {
         "en": ("and {n} more difference", "and {n} more differences"),
     },
     # ---- 代替ROMルーチンの登録簿(routines.py) ----
-    "routines.have_more_than_one": {
-        "ja": "{files}に、{addr:04X}の代替ROMルーチンがいくつもあります",
-        "en": "{files} have more than one stand-in for {addr:04X}",
-    },
-    "routines.name_used_built": {
-        "ja": "{name}という名前は、組み込みで{addr:04X}に使っています",
-        "en": "the name {name} is used by the built-in at {addr:04X}",
-    },
-    "routines.name_used": {
-        "ja": "{name}という名前が、{addrs}にあります",
-        "en": "the name {name} is used at {addrs}",
-    },
-    "routines.replaces_built": {
-        "ja": "{file}: {name}({addr:04X})が、組み込みの{old}に代わります",
-        "en": "{file}: {name} ({addr:04X}) replaces the built-in {old}",
-    },
-    "routines.not_used": {
-        "ja": "{file}: {name}({addr:04X})は使いません。{why}",
-        "en": "{file}: {name} ({addr:04X}) is not used: {why}",
-    },
-    "routines.there_built": {
-        "ja": "{addr:04X}には組み込みの{old}があります",
-        "en": "there is the built-in {old} at {addr:04X}",
-    },
-    "routines.cannot_load": {
-        "ja": "{file}:{line}: 読めません({error})",
-        "en": "{file}:{line}: cannot load ({error})",
-    },
     "routines.keeps_waiting_without_advancing": {
         "ja": (
             "{name}({addr:04X})が、時間を進めずに待ち続けています。待つあいだはspend()"
@@ -2017,22 +1988,6 @@ MESSAGES: dict[str, dict[str, str | tuple[str, str]]] = {
         "ja": "比べるものの名前ではありません: {name}",
         "en": "not a name of something to compare: {name}",
     },
-    "routines.not_family": {
-        "ja": "代替ROMルーチンを置ける機種ではありません: {model}",
-        "en": "not a model that takes stand-in ROM routines: {model}",
-    },
-    "routines.address_out_of_range": {
-        "ja": "番地が0〜FFFFの外です: {addr:X}",
-        "en": "the address is outside 0–FFFF: {addr:X}",
-    },
-    "routines.bad_name": {
-        "ja": "名前に使えない字があります: {name}",
-        "en": "the name has characters that cannot be used: {name}",
-    },
-    "routines.bad_mode": {
-        "ja": "modeはoverrideかfallbackです: {mode}",
-        "en": "mode must be override or fallback: {mode}",
-    },
     "routines.no_rom_names": {
         "ja": (
             "ROMのルーチンの名前はPC-1245、PC-1250/1251/1255、PC-1260/1261/1262、"
@@ -2042,10 +1997,6 @@ MESSAGES: dict[str, dict[str, str | tuple[str, str]]] = {
             "ROM routine names exist only for the PC-1245, PC-1250/1251/1255, "
             "PC-1260/1261/1262 and PC-1350: {model}"
         ),
-    },
-    "routines.bad_address_or_name": {
-        "ja": "番地か名前が使えません: {addr:X} {name}",
-        "en": "cannot use the address or the name: {addr:X} {name}",
     },
     # ---- プログラムのファイル(programs.py) ----
     "programs.addresses_fit_no_model": {

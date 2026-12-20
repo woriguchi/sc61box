@@ -97,7 +97,7 @@ def test_tr_picks_language_and_plural():
     assert tr("app.wrote_bytes", n=1) == "Wrote 1 byte"
     assert tr("app.wrote_bytes", n=3) == "Wrote 3 bytes"
     assert tr("common.start_address_set", addr=0xC012) == "Start address set to C012"
-    # 表にない文字列(利用者が記述した代替ROMルーチンの働きなど)は、そのまま
+    # 表にない文字列は、そのまま
     assert tr("表にない文 {x}", x=5) == "表にない文 5"
     with pytest.raises(ValueError):
         i18n.set_language("fr")
@@ -195,40 +195,24 @@ def test_switch_language_from_menu(monkeypatch):
     assert i18n.language() == "en"
 
 
-def test_kept_messages_follow_language(tmp_path):
-    """止まった理由、注意、代替ROMルーチンの知らせのように覚えておいてあとで出す文は、言語を
-    切り替えると新しい言語で出る"""
-    from sc61box import routines
+def test_kept_messages_follow_language():
+    """止まった理由や注意のように覚えておいてあとで出す文は、言語を切り替えると新しい言語で出る"""
     from sc61box.i18n import Joined, Text
 
     app = make_app("1251", frames=3, norom=True)
     b = app.bench
     b.pause()
     app.warning = Text("app.routine_rom_address_not", addr=0x4000)
-    folder = tmp_path / "routines"
-    folder.mkdir()
-    (folder / "dup.py").write_text(
-        "from sc61box.routines import routine\n"
-        "@routine('1261', 0x5F00, 'BA2X')\n"
-        "def f(m):\n"
-        "    return 0\n",
-        encoding="utf-8",
-    )
     try:
-        routines.load_user(str(folder), force=True)
         assert b.reason == "一時停止しました"
         warning = app.warning
         app.set_language("en")
         assert b.reason == "Paused"
         assert app.warning != warning
         assert app.warning == tr("app.routine_rom_address_not", addr=0x4000)
-        why = "the name BA2X is used by the built-in at 0225"
-        assert routines.notices() == [f"dup.py: BA2X (5F00) is not used: {why}"]
-        assert [w for _r, w in routines.listing("1261") if w] == [why]
         assert str(Joined(["A", "B"])) == "A, B" and f"{Text('common.builtin'):>10}" == "  built-in"
     finally:
         i18n.set_language("ja")
-        routines.load_user(str(tmp_path / "none"), force=True)
     app.close()
 
 
@@ -306,7 +290,7 @@ def test_export_hex_in_english_reads_back(tmp_path, monkeypatch):
     app.bench.paste("C000 02 7F 10 F8 00 52 37")
     app.bench_export()
     assert app.bench_view.flash.startswith("Exported dump-")
-    (path,) = glob.glob(str(tmp_path / "pc1251" / "dump-*.hex"))
+    (path,) = glob.glob(str(tmp_path / "pc1251" / "dump-*.dmp"))
     text = open(path, encoding="utf-8").read()
     assert text.startswith("; C000-C006 (exported from the machine-code workbench)\n")
     prog = programs.load_program(path)

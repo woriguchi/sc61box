@@ -265,14 +265,11 @@ def check_routine(rom, hle, r: Routine, trials: int = 30, seed: object = 0) -> R
 
 
 def select(model: str, which: str) -> list[Routine]:
-    """比べる代替ROMルーチン。whichはuser(利用者が記述したもの)、all、または名前をコンマで
-    区切ったもの"""
+    """比べる代替ROMルーチン。whichはall、または名前をコンマで区切ったもの"""
     family = routines.family_of(model)
     if family is None:
         raise ValueError(tr("common.model_has_no_rom", model=model))
     found = sorted(routines.for_model(model).values(), key=lambda r: r.addr)
-    if which == "user":
-        return [r for r in found if not r.builtin]
     if which == "all":
         return found
     # 名前は、アセンブラと同じ名前の表(routines.symbols)で引く
@@ -284,7 +281,7 @@ def select(model: str, which: str) -> list[Routine]:
     return [r for r in chosen.values() if r is not None]
 
 
-def check(model: str, which: str = "user", trials: int = 30) -> list[Report]:
+def check(model: str, which: str = "all", trials: int = 30) -> list[Report]:
     """機種modelの代替ROMルーチンをROMのある本体と比べる。ROMがなければRomNotFound"""
     chosen = select(model, which)
     if not chosen:
@@ -296,15 +293,15 @@ def check(model: str, which: str = "user", trials: int = 30) -> list[Report]:
 
 
 def comparable(r: Routine) -> bool:
-    """ROMのある本体と比べる代替ROMルーチンか(組み込みで、比べ方を決めていないものは比べない)"""
-    return not r.builtin or r.inputs is not None
+    """ROMのある本体と比べる代替ROMルーチンか(比べ方を決めていないものは比べない)"""
+    return r.inputs is not None
 
 
 def report_text(reports: list[Report]) -> str:
     lines = []
     for rep in reports:
         r = rep.routine
-        where = tr("common.builtin") if r.builtin else r.source
+        where = tr("common.builtin")
         if not rep.cases:
             lines.append(tr("check.not_compared_only_reproduces",
                             name=r.name, addr=r.addr, where=where))  # fmt: skip

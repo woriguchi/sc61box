@@ -340,7 +340,7 @@ def test_data_directive_round_trip(tmp_path, monkeypatch):
     assert b.data_spans() == [(0xC003, 0xC00B)]
     app.bench_export()
     app.close()
-    path = next(tmp_path.rglob("dump-*.hex"))
+    path = next(tmp_path.rglob("dump-*.dmp"))
     text = path.read_text(encoding="utf-8")
     assert "# data: C003-C00A\n" in text
     prog = programs.load_program(str(path))

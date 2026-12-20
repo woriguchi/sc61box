@@ -17,7 +17,7 @@ sc61boxは、SHARPのポケコン(PC-1251・PC-1245・PC-1261・PC-1350)のCPU S
 
 ## ブラウザで動かす
 
-インストールせずに、[https://sc61box.github.io/](https://sc61box.github.io/)をブラウザで開いても使えます。ブラウザ版はROMなしで動作します。録画とROMを使った実行はできません。ゲームパッドは、つないでからボタンを1つ押すと使えます。RAMの中身は機種ごとにブラウザに保存されます。一度開けば、ネットにつながっていなくても使え、ホーム画面に追加することもできます。
+インストールせずに、[https://sc61box.github.io/](https://sc61box.github.io/)をブラウザで開いても使えます。ブラウザ版はROMがなくても動きます。実機から読み出したROMのファイルを「ファイルを読み込む」で読み込むと、ROMを使って動かせます(ROMはそのブラウザの中だけに覚えておきます)。録画もできます。ゲームパッドは、つないでからボタンを1つ押すと使えます。RAMの中身は機種ごとにブラウザに保存されます。一度開けば、ネットにつながっていなくても使え、ホーム画面に追加することもできます。
 
 ## インストールと起動
 
@@ -51,6 +51,8 @@ ROMはシャープの著作物のため同梱していません。実機と同�
 | PC-1261(PC-1260、PC-1262も) | `cpu-1260.rom`(8KB)、`bas-1260.rom`(32KB) |
 | PC-1350 | `cpu-1350.rom`(8KB)、`bas-1350.rom`(32KB) |
 
+ROMのファイルをウィンドウにドラッグ&ドロップしても置けます。ホームの`.sc61box`フォルダに上の名前で置き、次に起動したときから使います。名前が違っていても、いまの機種の内部ROMかBASIC ROMと大きさが同じなら、そのROMとして置きます。PC-1255のROMを`cpu-1255.rom`のように機種の名前で付けていてもかまいません。
+
 ROMの読み出し方は、手引きの「ROMを用意する」の節で説明しています。ROMで動作しているかどうかは、ウィンドウのタイトルの末尾が「(ROM BASIC)」か「(ROM-less BASIC)」かで確認できます。
 
 ## 前の版から新しくする場合
@@ -81,7 +83,7 @@ uv run sc61box --help          # オプションの一覧
 
 このほか、次の機能があります。使い方は手引きで説明しています。
 
-- BASICのテキスト(`.bas`)や16進ダンプ(`.hex`)を、プログラムの一覧から読み込む。入力したプログラムをファイルに書き出す
+- BASICのテキスト(`.bas`)や16進ダンプ(`.hex`、PokecomGO+の`.dmp`)を、プログラムの一覧から読み込む。入力したプログラムをファイルに書き出す
 - マシン語を1命令ずつ実行し、レジスタとメモリの変化を確認する(マシン語の作業欄)
 - 状態を保存し、あとでその時点から再開する(どこでもセーブ)。画面と音を動画に録画する
 - プリンタに印字する。カセットの音(wav)で、実機とプログラムを受け渡しする
@@ -110,7 +112,7 @@ uv run python tools/asm61860.py vline.asm vline.hex
 - [MAME](https://github.com/mamedev/mame)
 - [PockEmul](https://github.com/paulie-g/PockEmul)
 - [PokecomGO](https://github.com/digihori/pokecom)
-- [Pokecom GO Plus](https://github.com/digihori/pokecom-go-plus)
+- [Pokecom SC61 Studio・Player(Pokecom GO Plus)](https://github.com/digihori/pokecom-go-plus)
 
 ## 権利について
 

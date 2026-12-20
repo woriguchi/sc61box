@@ -669,7 +669,7 @@ def test_link_refuses_bad_files(web, monkeypatch):
     assert app.popup is None and app.status == "リンクのファイルの場所(URL)が正しくありません"
     module.offer_link(app, "https://example.com/routine.py", run=False)
     assert app.popup is None
-    assert app.status == "リンクで読み込めるのは.bas・.hex・.wavのファイルだけです"
+    assert app.status == "リンクで読み込めるのは.bas・.hex・.dmp・.wavのファイルだけです"
     for url, name in ((big, "big.bas"), (gone, "gone.hex"), (blocked, "blocked.bas")):
         module.offer_link(app, url, run=False)
         app.popup_run(0)
