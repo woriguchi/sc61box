@@ -11,7 +11,7 @@
 
     programs/
         primes.bas         どの機種でも
-        pcint.bas          # model: 1251,1245
+        mogura.bas         # model: 1251,1245
         pc1251/break.bas   PC-1251用
         pc1245/break.bas   PC-1245用(同じ名前でもかまわない)
 

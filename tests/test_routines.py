@@ -97,8 +97,8 @@ def test_check_builtins_of_pc1251():
     reports = routinecheck.check("1251", "all", trials=20)
     assert all(r.ok for r in reports)
     compared = {r.routine.name for r in reports if r.cases}
-    assert {"DISPON", "DISPOFF", "Y2DP", "SWAPC", "BA2X", "EXX1C", "TEXTX", "TEXTXM", "COPYB",
-            "SHOWRAM", "PRINTBUF"} <= compared and "FADD" not in compared  # fmt: skip
+    assert {"DISPON", "DISPOFF", "Y2DP", "SWAPC", "X2P", "BA2X", "EXX1C", "TEXTX", "TEXTXM",
+            "COPYB", "SHOWRAM", "PRINTBUF"} <= compared and "FADD" not in compared  # fmt: skip
     with pytest.raises(ValueError):
         routinecheck.select("1251", "FADD,NOSUCH")
 
@@ -109,7 +109,8 @@ def test_check_builtins_of_pc1245():
     reports = routinecheck.check("1245", "all", trials=20)
     assert all(r.ok for r in reports)
     compared = {r.routine.name for r in reports if r.cases}
-    assert {"NOISE", "SHOWRAM", "COPYB"} <= compared and "PRINTBUF" not in compared
+    assert {"NOISE", "SHOWRAM", "COPYB", "Y2X", "X2Y", "EXX0C", "X21C", "X2P"} <= compared
+    assert "PRINTBUF" not in compared
 
 
 def test_rom_entry_follows_address():

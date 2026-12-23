@@ -1,11 +1,14 @@
 """ROMなしのBASIC(sc61box/basic)が、ROMのある本体と同じふるまいをするか"""
 
+import basic_diff
 import helpers
 import pytest
+from basic_diff import basic_machine
 from conftest import HAVE_ROM, HAVE_ROM_1245
 from helpers import boot, finish
 
 from sc61box import basictext
+from sc61box.autotype import Typer
 from sc61box.basic.pc1251 import tokens
 from sc61box.machine import CLOCK
 
@@ -1786,7 +1789,7 @@ DISPLAY_CASES = [
     (["10 INPUT A"], "RUN\n"),
     ([], "1+2\n"),
     ([], "\n"),
-    # CALLで液晶を点けると、そのあとの文のあいだも点けたまま(見本noise.basの使い方)
+    # CALLで液晶を点けると、そのあとの文のあいだも点けたまま(samples/noise.basの使い方)
     (["10 POKE &C200,18,95,97,1,223,55:CALL &C200:FOR I=1 TO 30:NEXT I"], "RUN\n"),
 ]
 
@@ -2207,3 +2210,89 @@ def test_dim_a_and_a_pair_without_rom():
         assert seen[4][0] == "5."
         assert seen[4][2][0xC690 - 0xC400 : 0xC693 - 0xC400] == bytes.fromhex("000050")
     assert seen[6][1] == 0xC5AA
+
+
+# 1Eh・1Fh番地に行番号、15h番地に30hを書き、戻り番地の次へ戻るマシン語
+BREAK_CODE = "9E02{:02X}DB9F02{:02X}DB950230DB1258700137"
+
+
+def _held_result(m, lines, command, key, brk=False):
+    """プログラムを走らせ、実行中からkeyを押したままにして、止まったあとの液晶、離したあとの
+    液晶、もう一度押したあとの液晶を返す"""
+    typer = Typer(m)
+
+    def typed(text):
+        typer.add_text(text)
+        while typer.busy:
+            typer.step()
+            m.run(CLOCK // 400)
+
+    out = []
+    m.mode = "PRO"
+    m.run(CLOCK * 3 // 2)
+    typed("NEW\n" + "".join(line + "\n" for line in lines))
+    m.mode = "RUN"
+    m.run(CLOCK * 3 // 2)
+    typed(command)
+    m.held.add(key)
+    m.run(CLOCK // 3)
+    if brk:
+        m.brk = True
+        m.run(CLOCK // 3)
+        m.brk = False
+    m.run(CLOCK * 5)
+    out.append(basic_diff.lcd(m).strip())
+    m.held.clear()
+    m.run(CLOCK // 2)
+    out.append(basic_diff.lcd(m).strip())
+    m.held.add(key)
+    m.run(CLOCK // 6)
+    m.held.clear()
+    m.run(CLOCK // 2)
+    out.append(basic_diff.lcd(m).strip())
+    return out
+
+
+@pytest.mark.parametrize("rom", [False, True])
+@pytest.mark.parametrize(
+    ("last", "brk", "want"),
+    [
+        ("END", False, [">", ">", "8_"]),
+        ("STOP", False, ["BREAK IN 10", "BREAK IN 10", "8_"]),
+        ("GOTO 10", True, ["BREAK IN 10", "BREAK IN 10", "8_"]),
+        ("PRINT 5:PRINT 6", False, ["5.", "5.", "8_"]),
+        ("INPUT A", False, ["?", "?", "8_"]),
+    ],
+)
+def test_key_held_since_running_is_not_typed(rom, last, brk, want):
+    """実行中から押しているキーは、止まったあとも離すまで打たない"""
+    if rom and not have_rom():
+        pytest.skip("ROMがない")
+    m = helpers.boot()[0] if rom else basic_machine()
+    lines = [f"10 FOR I=1 TO 60:NEXT I:{last}"]
+    assert _held_result(m, lines, "RUN\n", "8", brk) == want
+
+
+@pytest.mark.parametrize("rom", [False, True])
+@pytest.mark.parametrize("line", ["3*4\n", '"AB"\n', "A=5\n"])
+def test_enter_clears_answer(rom, line):
+    """答えを出しているときにENTERだけを押すと>"""
+    if rom and not have_rom():
+        pytest.skip("ROMがない")
+    m = helpers.boot()[0] if rom else basic_machine()
+    assert _held_result(m, ["10 END"], line, "ENTER")[1] == ">"
+
+
+@pytest.mark.parametrize("rom", [False, True])
+@pytest.mark.parametrize(("high", "low", "shown"), [(0xE0, 0x07, 7), (0xE1, 0x23, 123)])
+def test_break_from_call_shows_number_in_ram(rom, high, low, shown):
+    """CALLのマシン語がBREAKで戻ったときの行番号は、内部RAMの1Eh・1Fh番地の値"""
+    if rom and not have_rom():
+        pytest.skip("ROMがない")
+    m = helpers.boot()[0] if rom else basic_machine()
+    code = bytes.fromhex(BREAK_CODE.format(high, low))
+    m.mem[0xC400 : 0xC400 + len(code)] = code
+    lines = ["30 A=1", "987 CALL &C400:PRINT 5"]
+    # BREAKのあとの→は効かないので、押しても液晶は変わらない
+    got = _held_result(m, lines, "RUN 987\n", "RIGHT")
+    assert got[0] == f"BREAK IN {shown}"

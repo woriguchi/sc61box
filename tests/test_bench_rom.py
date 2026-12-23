@@ -283,12 +283,11 @@ def test_export_after_load_option(tmp_path, monkeypatch):
 def test_cancelled_setup_does_not_mark(tmp_path, monkeypatch):
     """# setup:のあとに書くダンプは、実際に書いたときに書き出す範囲に入る。書く前に読み込みを
     やめれば入らない。最後まで読み込めば入る"""
-    import os
-
     from sc61box import programs
 
-    path = os.path.join(os.path.dirname(__file__), "..", "programs", "pc1261", "lc3.bas")
-    prog = programs.load_program(path)
+    (tmp_path / "moved.hex").write_text("4000 37" + " 00" * 15 + "\n", encoding="utf-8")
+    (tmp_path / "moved.bas").write_text("# setup: EQU#43\n", encoding="utf-8")
+    prog = programs.load_program(str(tmp_path / "moved.bas"))
     app = _rom_app(tmp_path, monkeypatch, model="1261")
     app.open_program(prog)
     app.frame()

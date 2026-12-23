@@ -1,12 +1,16 @@
 """逆アセンブルの、命令とデータの見分け(DTCの表、制御の流れの追跡、形からの推定、実行した番地、
 利用者の指定)"""
 
+import os
+
+import pytest
 from helpers import make_app
 
 from sc61box import benchview, codemap, disasm, programs, workbench
 from sc61box.machine import new_machine
 
 # PTC 02,C020 / DTC / 表2行 / どれでもないとき / RTN
+LC3 = os.path.join(os.path.dirname(__file__), "private", "pc1261", "lc3.hex")  # 配布しない
 TABLE = bytes.fromhex("7A02C020 69 01C010 02C018 C01C 37".replace(" ", ""))
 
 
@@ -67,9 +71,10 @@ def test_dtc_table_in_disasm_and_dump():
     assert not errors and b"".join(d for _a, d in blocks) == TABLE
 
 
+@pytest.mark.skipif(not os.path.exists(LC3), reason="コンパイラLC-3のファイルがない")
 def test_lc3_table():
     """LC-3(PC-1261)の4076番地のPTC 0F,4056とDTCの表(15行)"""
-    prog = programs.load_program("programs/pc1261/lc3.hex")
+    prog = programs.load_program(LC3)
     mem = bytearray(0x10000)
     for at, data in prog.blocks:
         mem[at : at + len(data)] = data

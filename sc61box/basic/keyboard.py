@@ -68,6 +68,11 @@ class Keyboard:
                 return k
         return None
 
+    def ignore_held(self) -> None:
+        """いま押しているキーを、離すまで数えないようにする"""
+        self.prev = self._held()
+        self.repeat = None
+
     def _held(self) -> set[str]:
         """押されているキーの名前"""
         return set(self.m.held)

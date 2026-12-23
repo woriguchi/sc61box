@@ -1,0 +1,886 @@
+# title: PC-インタープリタ2 PC-1251・1255 1245 B
+# model: 1251,1255
+# PiO 1986年8月号「PC-インタープリタ」(Fan_PC-1251氏作)をもとにしたpcint2の1251・1255版。
+; 末尾はC5CF。CALL &C300 で開始。本文は書き換えない。C303は復帰するだけ。
+; 配列00)〜85)はC600〜C685。退避した変数A〜ZはC686〜C69F。
+; DB &56 はREAD。直後のLIIの命令コード00hをAにも読み込む。
+; 分岐先、IFの右辺、WITH用。結果はACC、PはACC、XとDPは次の字。Aの値は返さない。
+; 数字2桁のときは直接まとめる。後ろが26h〜45hまたは66h〜85hなら通常の式評価へ。
+; 右括弧31h、四則35h〜38h、AND 81hとOR 85hをすべて含み、NOT 86hとTHEN 92hは除く
+C0F3 24        ; IXL                DEST:
+C0F4 75 40     ; SBIA 40
+C0F6 67 0A     ; CPIA 0A
+C0F8 2A C9     ; JRNCP FALL1
+C0FA 58        ; SWP
+C0FB 8C        ; LP 0C
+C0FC DB        ; EXAM
+C0FD 24        ; IXL
+C0FE 75 40     ; SBIA 40
+C100 67 0A     ; CPIA 0A
+C102 2A BE     ; JRNCP FALL2
+C104 44        ; ADM
+C105 24        ; IXL
+C106 75 26     ; SBIA 26
+C108 66 A0     ; TSIA A0
+C10A 38 B5     ; JRZP FALL3
+C10C 37        ; RTN
+; 先頭の式を評価してから命令を選ぶ7命令。POP後もPはACCを指す
+C10D 34        ; PUSH               WITH:
+C10E 78 C0 F3  ; CALL C0F3  (DEST)
+C111 5B        ; POP
+C112 05        ; DX
+C113 7A 07 C1 BF ; PTC 07,C1BF  (HLET)
+C117 69        ; DTC
+C118 D1 C1 2F
+C11B C9 C5 90
+C11E DB C3 2B
+C121 AD C3 C2
+C124 95 C2 F4
+C127 8C C1 C7
+C12A 8D C1 C5
+C12D C3 85
+; FORは1段。J=1。ROMのX2PでXの2バイトをFTOPへ写し、そのまま呼び元へ戻る
+C12F 59        ; LDM                HFOR:
+C130 BB        ; LP 3B
+C131 DB        ; EXAM
+C132 98        ; LP 18
+C133 79 11 78  ; JP 1178
+; 小さい方をACCにそろえる。Aには大きい方が残る。
+C136 78 C4 95  ; CALL C495  (OPND)  EMUL:
+C139 8C        ; LP 0C
+C13A C7        ; CPMA
+C13B 3A 02     ; JRCP MSC
+C13D DB        ; EXAM
+; 大きい方をBへ。小さい方をAに読み、ACCから同じ値を引いて積と桁借りを同時に0にする。
+C13E DA        ; EXAB               MSC:
+C13F 59        ; LDM
+C140 45        ; SBM
+; 小さい方を右へ1ビット送る。最下位ビットが1のときだけ加算し、RCで桁上がりを消す
+C141 D2        ; SR                 ML:
+C142 DA        ; EXAB
+C143 2A 03     ; JRNCP ML1
+C145 44        ; ADM
+C146 D1        ; RC
+; 加算を飛ばしたときもCは0。大きい方を倍にし、残りをAへ。0との比較で次のSRのCも0
+C147 5A        ; SL                 ML1:
+C148 DA        ; EXAB
+C149 67 00     ; CPIA 00
+C14B 29 0B     ; JRNZM ML
+C14D 2C 0B     ; JRP EV2
+; 配列代入の等号を省略したときは、右辺の先頭がすでにAにある
+C14F 67 34     ; CPIA 34            ASG:
+C151 28 02     ; JRNZP EVALD
+; 式の値をAに返す。XとDPは式の次の字を指す。左から順に計算する
+C153 24        ; IXL                EVAL:
+C154 78 C4 96  ; CALL C496  (OPD)   EVALD:
+C157 8C        ; LP 0C
+C158 DB        ; EXAM
+; 先読み済みの位置から1文字読む。35h未満ならここで式を終え、値を返す
+C159 57        ; LDD                EV2:
+C15A 75 35     ; SBIA 35
+C15C 2A 9D     ; JRNCP EV3
+C15E 59        ; LDM                EVX:
+C15F 37        ; RTN
+; (ACC)÷A。Bに商、ACCに余り-Aを残す
+C160 8C        ; LP 0C              DIVA:
+C161 03 FF     ; LIB FF
+C163 C2        ; INCB               DV:
+C164 45        ; SBM
+C165 2B 03     ; JRNCM DV
+C167 37        ; RTN
+; 等号がないときは右括弧なら配列、ほかはAをそのまま右辺の先頭にする
+C168 67 31     ; CPIA 31            NOEQ:
+C16A 38 03     ; JRZP HLTI
+C16C 2C D8     ; JRP LET1
+; 配列の添字をNに置く。右辺はASGで等号の有無を調べて評価する
+C16E 5B        ; POP                HLTI:
+C16F 30        ; STP
+C170 59        ; LDM
+C171 8B        ; LP 0B
+C172 DB        ; EXAM
+C173 24        ; IXL
+C174 78 C1 4F  ; CALL C14F  (ASG)
+; Aに右辺を残したまま、NをLI3の下位バイトに書いてから次へ進める
+C177 10 C1 7F  ; LIDP C17F  (LI3+2) LI2:
+C17A 8B        ; LP 0B
+C17B 53        ; MVDM
+C17C CA        ; INCN
+C17D 10 C6 00  ; LIDP C600          LI3:
+C180 52        ; STD
+C181 05        ; DX
+C182 24        ; IXL
+C183 67 1B     ; CPIA 1B
+C185 28 AE     ; JRNZP NEXTD
+C187 78 C1 53  ; CALL C153  (EVAL)
+C18A 2D 14     ; JRM LI2
+; D0h未満のうちDEGとGRADを先に選ぶ
+C18C 67 AC     ; CPIA AC            DRAW:
+C18E 38 F0     ; JRZP HDEG
+C190 67 C0     ; CPIA C0
+C192 38 E9     ; JRZP HGRA
+C194 69        ; DTC
+C195 86 C2 A5
+C198 11 C2 A5
+C19B C1 C4 08
+C19E A1 C3 A9
+C1A1 87 C5 A1
+C1A4 D2 C1 BF
+C1A7 89 C3 B6
+C1AA C5 C4 7C
+C1AD D6 C3 C8
+C1B0 D4 C2 77
+C1B3 C1 0D
+; NEXT。カウンタが0なら更新せずに戻る。繰り返すときはXをFTOPから復元する。
+C1B5 BB        ; LP 3B              HNEX:
+C1B6 59        ; LDM
+C1B7 43        ; DECA
+C1B8 3A 06     ; JRCP HLET
+C1BA DB        ; EXAM
+C1BB 13 18     ; LIQ 18  (FTOP)
+C1BD 84        ; LP 04
+C1BE 0A        ; MVB
+; NEXTのRTNはLETの読み飛ばしと2番目の命令表の戻り先も兼ねる。
+C1BF 37        ; RTN                HLET:
+; 先読みした分だけXを戻し、最初の字をEVALDへ渡す
+C1C0 05        ; DX                 FALL3:
+C1C1 05        ; DX                 FALL2:
+C1C2 57        ; LDD                FALL1:
+C1C3 2D 70     ; JRM EVALD
+; RIGHT$ n　液晶を1ドット右へ送り、左端にnを入れる
+C1C5 23        ; CLRA               HRIG:
+C1C6 10  ; LIDPのコード。次の2バイトを読み飛ばす
+; LEFT$ n　液晶を1ドット左へ送り、右端にnを入れる
+C1C7 02 40     ; LIA 40             HLEF:
+; 片側60列を各15回×4列で処理する。移動は1命令で1ドット
+C1C9 03 F8     ; LIB F8             HSCR:
+C1CB F1 F5     ; CAL 11F5
+C1CD 02 0E     ; LIA 0E
+C1CF 34        ; PUSH
+C1D0 34        ; PUSH
+C1D1 8C        ; LP 0C
+C1D2 59        ; LDM
+; 1列目は旧値をACCに読み、Aを書く。2列目は旧値をAに読み、ACCを書く
+C1D3 06        ; IY                 LF1:
+C1D4 55        ; MVMD
+C1D5 52        ; STD
+C1D6 06        ; IY
+C1D7 57        ; LDD
+C1D8 53        ; MVDM
+C1D9 06        ; IY
+C1DA 55        ; MVMD
+C1DB 52        ; STD
+C1DC 06        ; IY
+C1DD 57        ; LDD
+C1DE 53        ; MVDM
+C1DF 2F 0D     ; LOOP LF1
+C1E1 86        ; LP 06
+C1E2 70 41     ; ADIM 41
+C1E4 60 7F     ; ANIM 7F
+C1E6 8C        ; LP 0C
+; もう半分は番地が逆の向きに進む。Yの下位は7Bh→3Ch(LEFT$)、3Bh→7Ch(RIGHT$)
+C1E7 07        ; DY                 LF2:
+C1E8 55        ; MVMD
+C1E9 52        ; STD
+C1EA 07        ; DY
+C1EB 57        ; LDD
+C1EC 53        ; MVDM
+C1ED 07        ; DY
+C1EE 55        ; MVMD
+C1EF 52        ; STD
+C1F0 07        ; DY
+C1F1 57        ; LDD
+C1F2 53        ; MVDM
+C1F3 2F 0D     ; LOOP LF2
+C1F5 37        ; RTN
+; 35hを引いた値のビット7・5を検査。元が35h〜54h、75h〜94hなら演算子の候補
+C1F6 66 A0     ; TSIA A0            LONG:
+C1F8 29 9B     ; JRNZM EVX
+; 演算子を判定。35hと2を引いた後、さらに4Ahを引くとANDは0、ORは4
+C1FA 75 02     ; SBIA 02            EV3:
+C1FC 3A E5     ; JRCP EVP
+C1FE 39 C9     ; JRZM EMUL          EV4:
+C200 75 4A     ; SBIA 4A
+C202 66 FB     ; TSIA FB
+C204 38 DB     ; JRZP EVA
+C206 67 B7     ; CPIA B7  (&38+256-&81)
+C208 29 AB     ; JRNZM EVX
+C20A 78 C4 95  ; CALL C495  (OPND)  EDIV:
+C20D 67 00     ; CPIA 00
+C20F 7E C3 82  ; JPZ C382  (ERR2)
+C212 78 C1 60  ; CALL C160  (DIVA)
+C215 DA        ; EXAB
+C216 DB        ; EXAM
+C217 2D BF     ; JRM EV2
+; 起動時に変数を交換し、カーソル、FORの残り回数、GOSUBの深さをゼロにする
+C219 F1 E0     ; CAL 11E0           MAIN:
+C21B 78 C4 83  ; CALL C483  (SWAPV)
+C21E 56
+C21F 00 02     ; LII 02
+C221 1E        ; FILM
+C222 10 C5 BA  ; LIDP C5BA  (CACHE)
+C225 00 15     ; LII 15  (SLOTS*2-1)
+C227 1F        ; FILD
+C228 F1 8F     ; CAL 118F
+; 行末　FFなら終わり。行番号を飛ばす
+C22A 24        ; IXL                NEOL:
+C22B 42        ; INCA
+C22C 38 4A     ; JRZP HEND
+C22E 04        ; IX
+; 次の文へ。命令の処理がRTNで戻る所
+C22F 6B 08     ; TEST 08            XQ1:
+C231 28 D2     ; JRNZP BRK
+C233 24        ; IXL                NEXT:
+; 文頭は命令、英字、それ以外に分ける。変数ならジャンプせず代入処理へ進む
+C234 67 6B     ; CPIA 6B            NEXTD:
+C236 2A 24     ; JRNCP TOK
+C238 67 51     ; CPIA 51
+C23A 3A 19     ; JRCP LOWN
+; 左辺は変数か配列。先に読んだ右辺の先頭は等号を省いたときに使う
+C23C 75 31     ; SBIA 31  (&51-VARS) LETV:
+C23E 34        ; PUSH
+C23F 24        ; IXL
+C240 67 34     ; CPIA 34
+C242 29 DB     ; JRNZM NOEQ
+C244 24        ; IXL                LEQ:
+; 変数代入もEVALDで評価する。等号がなければNOEQから右辺の先頭を受け取る
+C245 78 C1 54  ; CALL C154  (EVALD) LET1:
+C248 DA        ; EXAB
+C249 5B        ; POP
+C24A 30        ; STP
+C24B DA        ; EXAB
+C24C DB        ; EXAM
+C24D 57        ; LDD
+C24E 67 1D     ; CPIA 1D
+C250 39 1E     ; JRZM NEXT
+C252 2B 1F     ; JRNCM NEXTD
+; 行末00はNEOLへ。引用符は11hになり、表でSKNを選ぶ
+C254 67 1D     ; CPIA 1D            LOWN:
+C256 39 24     ; JRZM NEXT
+C258 43        ; DECA
+C259 3B 30     ; JRCM NEOL
+; IFとの比較でD0h未満をDRAWに分ける。残りはGOTO、NEXT、GOSUB、RETURNの順に直接判定する。
+C25B 7A 0A C2 2F ; PTC 0A,C22F  (XQ1) TOK:
+C25F 67 D0     ; CPIA D0
+C261 38 25     ; JRZP HIF
+C263 3B D8     ; JRCM DRAW
+C265 67 D7     ; CPIA D7
+C267 38 DC     ; JRZP GOT
+C269 67 D5     ; CPIA D5
+C26B 39 B7     ; JRZM HNEX
+C26D 67 D8     ; CPIA D8
+C26F 38 42     ; JRZP GSB
+C271 67 DE     ; CPIA DE
+C273 38 60     ; JRZP HRET
+C275 2D E2     ; JRM TABLE
+; END
+C277 78 C4 83  ; CALL C483  (SWAPV) HEND:
+C27A 2C 9B     ; JRP EXIT
+; GRAD　カーソルのビット7を立てて、DEGと同じ処理へ
+C27C BA        ; LP 3A              HGRA:
+C27D 61 80     ; ORIM 80
+; DEG 位置,模様,…
+C27F 78 C1 53  ; CALL C153  (EVAL)  HDEG:
+C282 80        ; LP 00
+C283 DB        ; EXAM
+C284 57        ; LDD
+C285 2C 9C     ; JRP DG1
+; 左辺だけを積み、比較記号はRELに保存。右辺を計算してもRELは残る
+C287 78 C1 53  ; CALL C153  (EVAL)  HIF:
+C28A 34        ; PUSH
+C28B 57        ; LDD
+C28C 67 32     ; CPIA 32
+C28E 3A F6     ; JRCP ERR1
+C290 8F        ; LP 0F
+C291 DB        ; EXAM
+C292 78 C0 F3  ; CALL C0F3  (DEST)
+C295 5B        ; POP
+C296 C7        ; CPMA
+C297 8F        ; LP 0F
+C298 59        ; LDM
+C299 38 2C     ; JRZP IFE
+C29B 66 04     ; TSIA 04
+C29D 28 2D     ; JRNZP HIGH
+C29F 5A        ; SL
+C2A0 43        ; DECA
+C2A1 66 02     ; TSIA 02
+C2A3 38 2A     ; JRZP IFT
+; NOT・文字列の文・成り立たないIF　次のNOTか行末の手前まで飛ばす。00と86hは79hとのANDが0になる
+C2A5 24        ; IXL                SKN:
+C2A6 66 79     ; TSIA 79
+C2A8 29 04     ; JRNZM SKN
+C2AA 43        ; DECA
+C2AB 3A 96     ; JRCP DXR
+C2AD 67 85     ; CPIA 85
+C2AF 29 0B     ; JRNZM SKN
+C2B1 37        ; RTN
+; GOSUBは式の末尾を戻り先にする。GOTOは戻り先を積まない
+C2B2 78 C0 F3  ; CALL C0F3  (DEST)  GSB:
+C2B5 05        ; DX
+; GOSUBの戻る位置を積む(5段)
+C2B6 BC        ; LP 3C              PUSHG:
+C2B7 59        ; LDM
+C2B8 67 0A     ; CPIA 0A
+C2BA 38 C1     ; JRZP ERR5
+C2BC 70 02     ; ADIM 02
+C2BE 74 3D     ; ADIA 3D  (GSTK)
+C2C0 30        ; STP
+C2C1 13 04     ; LIQ 04
+C2C3 0A        ; MVB
+C2C4 2C 83     ; JRP GO1
+; 等値なら記号に1Chを加え、ビット4を調べる。=、≧、≦だけが1になる
+C2C6 74 1C     ; ADIA 1C            IFE:
+C2C8 5A        ; SL
+C2C9 5A        ; SL
+C2CA 5A        ; SL
+; 不等値で=、≠のときは直接ここへ。記号のビット7で判定する
+C2CB 5A        ; SL                 HIGH:
+C2CC 2B 28     ; JRNCM SKN
+; 成り立つ。THENがあれば飛ばす
+C2CE 57        ; LDD                IFT:
+C2CF 67 92     ; CPIA 92
+C2D1 28 70     ; JRNZP DXR
+C2D3 37        ; RTN
+; RETURN
+C2D4 BC        ; LP 3C              HRET:
+C2D5 71 02     ; SBIM 02
+C2D7 3A AD     ; JRCP ERR1
+C2D9 59        ; LDM
+C2DA 74 3D     ; ADIA 3D  (GSTK)
+C2DC 31        ; STQ
+; X←(Q)
+C2DD 84        ; LP 04              XQ:
+C2DE 0A        ; MVB
+C2DF 37        ; RTN
+; 0と4を右に2回シフトして0と1にする。桁借りはどちらも0
+C2E0 D2        ; SR                 EVA:
+C2E1 D2        ; SR
+; 加減算のFEh、FFhと論理演算の0、1に46hを足し、44h〜47hをEVOに書き込む
+C2E2 74 46     ; ADIA 46            EVP:
+C2E4 10 C2 EC  ; LIDP C2EC  (EVO)
+C2E7 52        ; STD
+C2E8 78 C4 95  ; CALL C495  (OPND)
+C2EB 8C        ; LP 0C
+; 加減算と論理演算の直後。35h未満の区切りはここで戻る
+C2EC 44        ; ADM                EVO:
+C2ED 57        ; LDD
+C2EE 75 35     ; SBIA 35
+C2F0 2B FB     ; JRNCM LONG
+C2F2 59        ; LDM
+C2F3 37        ; RTN
+; WAIT n　4ms×n。待つあいだもBRKを見る
+C2F4 59        ; LDM                HWAI:
+C2F5 34        ; PUSH
+C2F6 10  ; LIDPのコード。次の2バイトを読み飛ばす
+C2F7 F1 0F     ; CAL 110F           WA1:
+C2F9 6B 08     ; TEST 08            WA2:
+C2FB 28 08     ; JRNZP BRK
+C2FD 2F 07     ; LOOP WA1
+C2FF 37        ; RTN
+C300 79 C2 19  ; JP C219  (MAIN)
+; C303には復元の必要がないためRTNだけを残す
+C303 37        ; RTN                CLOSE:
+; BRKで止める。止めた行の番号を1Eh・1Fhに書いてBASICへ戻る
+C304 78 C4 83  ; CALL C483  (SWAPV) BRK:
+; 行番号の先頭を後ろへ探す
+C307 25        ; DXL                BRK1:
+C308 67 E0     ; CPIA E0
+C30A 3B 04     ; JRCM BRK1
+C30C 9E        ; LP 1E
+C30D 1A        ; MVBD
+C30E 04        ; IX
+C30F 78 C3 D4  ; CALL C3D4  (FIXC)
+C312 95        ; LP 15
+C313 02 30     ; LIA 30
+C315 DB        ; EXAM
+; スタックを、CALLに入ったときの位置に戻す
+C316 02 58     ; LIA 58             EXIT:
+C318 32        ; STR
+C319 37        ; RTN
+; カンマが続く間は1列ずつ描画。PUTが変更したDPをDX、IXLで戻して次を読む
+C31A 78 C1 53  ; CALL C153  (EVAL)  DGR:
+C31D 78 C5 63  ; CALL C563  (PUT)
+C320 05        ; DX
+C321 24        ; IXL
+C322 67 1B     ; CPIA 1B            DG1:
+C324 39 0B     ; JRZM DGR
+C326 BA        ; LP 3A              DGX:
+C327 60 7F     ; ANIM 7F
+C329 05        ; DX
+C32A 37        ; RTN
+; BEEP 高さ,長さ　FILDの時間で半周期を作る。高さはIに置いたまま長さを評価する
+C32B 04        ; IX                 HBEE:
+C32C 59        ; LDM
+C32D 80        ; LP 00
+C32E DB        ; EXAM
+C32F 78 C1 53  ; CALL C153  (EVAL)
+C332 34        ; PUSH
+C333 10 00 00  ; LIDP 0000  (0)     BE1:
+C336 02 51     ; LIA 51
+C338 FF B1     ; CAL 1FB1
+C33A 1F        ; FILD
+C33B 02 41     ; LIA 41
+C33D FF B1     ; CAL 1FB1
+C33F 1F        ; FILD
+C340 2F 0E     ; LOOP BE1
+; Xを1つ戻して終わる(XQ1が次の字へ進める)
+C342 05        ; DX                 DXR:
+C343 37        ; RTN
+; 行き先の式を評価。行番号を探すときも本文には書き込まない
+C344 78 C0 F3  ; CALL C0F3  (DEST)  GOT:
+C347 05        ; DX
+; エラー4に備えてXを保存。行番号の十の位h、一の位lから(2h+l) AND 0Ehを作る。
+; 最初の枠の1バイト前をYに置く。命中時はBを使い切る前に戻る
+C348 9C        ; LP 1C              GO1:
+C349 13 04     ; LIQ 04
+C34B 0A        ; MVB
+C34C 8C        ; LP 0C
+C34D 59        ; LDM
+C34E 58        ; SWP
+C34F D1        ; RC
+C350 5A        ; SL
+C351 DA        ; EXAB
+C352 59        ; LDM
+C353 83        ; LP 03
+C354 44        ; ADM
+C355 59        ; LDM
+C356 64 0E     ; ANIA 0E
+C358 74 B9     ; ADIA B9  (lo(CACHE)-1)
+C35A 86        ; LP 06
+C35B DB        ; EXAM
+C35C 50        ; INCP
+C35D 02 C5     ; LIA C5
+C35F DB        ; EXAM
+C360 03 0B     ; LIB 0B  (SLOTS)
+; Yを進め、枠の2バイトをXに転送する。MVBD後のDPは枠の上位バイトを指す。
+; 最上位ビットが0なら空き。本文の番地なら次の1バイトが行番号の下2桁
+C362 06        ; IY                 PROBE:
+C363 84        ; LP 04
+C364 1A        ; MVBD
+C365 D6 80     ; TSID 80
+C367 38 2E     ; JRZP MISS
+C369 24        ; IXL
+C36A 8C        ; LP 0C
+C36B C7        ; CPMA
+C36C 38 92     ; JRZP HIT
+C36E C3        ; DECB
+C36F 38 26     ; JRZP MISS
+C371 06        ; IY
+C372 86        ; LP 06
+C373 63 CF     ; CPIM CF  (lo(CACHE)+SLOTS*2-1)
+C375 3B 14     ; JRCM PROBE
+C377 02 B9     ; LIA B9  (lo(CACHE)-1)
+C379 DB        ; EXAM
+C37A 2D 19     ; JRM PROBE
+; エラーの入口。LIDPのコード10hで、次の2バイトを読み飛ばす
+C37C 02 05     ; LIA 05             ERR5:
+C37E 10  ; LIDPのコード。次の2バイトを読み飛ばす
+C37F 02 04     ; LIA 04             ERR4:
+C381 10  ; LIDPのコード。次の2バイトを読み飛ばす
+C382 02 02     ; LIA 02             ERR2:
+C384 10  ; LIDPのコード。次の2バイトを読み飛ばす
+C385 02 01     ; LIA 01             ERR1:
+C387 94        ; LP 14
+C388 DB        ; EXAM
+C389 78 C4 83  ; CALL C483  (SWAPV)
+C38C 78 C3 D4  ; CALL C3D4  (FIXC)
+C38F 12 58     ; LIP 58
+C391 70 01     ; ADIM 01
+C393 D0        ; SC
+C394 2D 7F     ; JRM EXIT
+; 空き、または一周。Yは登録先を指したまま、Xで本文を先頭から探す
+C396 F1 8F     ; CAL 118F           MISS:
+C398 8C        ; LP 0C
+C399 2C 54     ; JRP GO3
+C39B 24        ; IXL                PRS:
+C39C 67 12     ; CPIA 12
+C39E 38 D6     ; JRZP PRE0
+C3A0 67 00     ; CPIA 00
+C3A2 39 61     ; JRZM DXR
+C3A4 78 C4 4D  ; CALL C44D  (PUTCH)
+C3A7 2D 0D     ; JRM PRS
+; COS　左右60列ずつ消し、最後にAの00hをCURへ移す
+C3A9 10 F8 00  ; LIDP F800          HCOS:
+C3AC 56
+C3AD 00 3B     ; LII 3B
+C3AF 1F        ; FILD
+C3B0 11 40     ; LIDL 40
+C3B2 1F        ; FILD
+C3B3 BA        ; LP 3A
+C3B4 DB        ; EXAM
+C3B5 37        ; RTN
+; COM$　変数を外へ出してC5D0hを呼び、変更された変数を読み直す
+C3B6 78 C4 83  ; CALL C483  (SWAPV) HCOM:
+C3B9 F1 C7     ; CAL 11C7
+C3BB 78 C5 D0  ; CALL C5D0
+C3BE F1 D2     ; CAL 11D2
+C3C0 2C C2     ; JRP SWAPV
+; DMS n　X・Y・Zを6桁の10進数として、n(2桁)を足す
+C3C2 59        ; LDM                HDMS:
+C3C3 B9        ; LP 39
+C3C4 00 02     ; LII 02
+C3C6 0C        ; ADN
+C3C7 37        ; RTN
+; STOPのキー走査の前後だけXを退避、復帰する
+C3C8 FA CF     ; CAL 1ACF           HSTO:
+C3CA FF 44     ; CAL 1F44           STO0:
+C3CC 3B 03     ; JRCM STO0
+C3CE FF 44     ; CAL 1F44           STO1:
+C3D0 2B 03     ; JRNCM STO1
+C3D2 2C 87     ; JRP X1CR
+; エラー・BREAKのとき　実行中の位置をBASICの位置(C6B1)と入れ替え、文の戻り番地を直す
+C3D4 10 C6 B1  ; LIDP C6B1          FIXC:
+C3D7 84        ; LP 04
+C3D8 1B        ; EXBD
+C3D9 95        ; LP 15
+C3DA 63 10     ; CPIM 10
+C3DC 38 08     ; JRZP FIXR
+C3DE 12 5A     ; LIP 5A
+C3E0 71 F5     ; SBIM F5
+C3E2 50        ; INCP
+C3E3 71 01     ; SBIM 01
+C3E5 37        ; RTN                FIXR:
+; 行がない
+C3E6 FA CF     ; CAL 1ACF           GOE:
+C3E8 2D 6A     ; JRM ERR4
+; 行末00まで読み飛ばす。GO3で行番号の下2桁とACCを比較
+C3EA 24        ; IXL                GO2:
+C3EB 43        ; DECA
+C3EC 2B 03     ; JRNCM GO2
+C3EE 24        ; IXL                GO3:
+C3EF 42        ; INCA
+C3F0 39 0B     ; JRZM GOE
+C3F2 24        ; IXL
+C3F3 C7        ; CPMA
+C3F4 29 0B     ; JRNZM GO2
+; Xを行番号の上位バイトへ戻す。DY、IYでDPをYに合わせ、Xを下位から2バイト格納
+C3F6 05        ; DX                 FILL:
+C3F7 07        ; DY
+C3F8 06        ; IY
+C3F9 84        ; LP 04
+C3FA 53        ; MVDM
+C3FB 06        ; IY
+C3FC 50        ; INCP
+C3FD 53        ; MVDM
+C3FE 04        ; IX
+C3FF 37        ; RTN                HIT:
+; PRINT CHR$ の引数は1文字分
+C400 78 C1 53  ; CALL C153  (EVAL)  PRC:
+C403 78 C4 4D  ; CALL C44D  (PUTCH)
+C406 2C 6D     ; JRP PRE
+; PRINT　式(3桁)、&式(16進法2桁)、CHR$ 式、文字列を「;」でつなぐ
+C408 BA        ; LP 3A              HPRI:
+C409 59        ; LDM
+C40A 80        ; LP 00
+C40B DB        ; EXAM
+C40C 24        ; IXL                PR1:
+C40D 67 12     ; CPIA 12
+C40F 39 75     ; JRZM PRS
+C411 67 1F     ; CPIA 1F
+C413 38 54     ; JRZP PRH
+C415 67 88     ; CPIA 88
+C417 39 18     ; JRZM PRC
+C419 67 00     ; CPIA 00
+C41B 38 B2     ; JRZP PRK
+C41D 67 1D     ; CPIA 1D
+C41F 38 AE     ; JRZP PRK
+C421 78 C1 54  ; CALL C154  (EVALD)
+C424 02 11     ; LIA 11
+C426 90        ; LP 10
+C427 DB        ; EXAM
+C428 02 64     ; LIA 64
+C42A 78 C4 34  ; CALL C434  (PRD)
+C42D 02 0A     ; LIA 0A
+C42F 78 C4 34  ; CALL C434  (PRD)
+C432 2C 3C     ; JRP PRLAST
+; 上の桁から1桁出す。頭の0は空白にする
+C434 78 C1 60  ; CALL C160  (DIVA)  PRD:
+C437 44        ; ADM
+C438 DA        ; EXAB
+C439 90        ; LP 10
+C43A 74 40     ; ADIA 40
+C43C 67 40     ; CPIA 40
+C43E 28 C0     ; JRNZP PRD1
+C440 59        ; LDM
+C441 2C 0B     ; JRP PUTCH
+; 下位4ビットを表示コードに変え、PUTCHに続けて入る
+C443 64 0F     ; ANIA 0F            DIG:
+C445 74 40     ; ADIA 40
+C447 67 4A     ; CPIA 4A
+C449 3A 03     ; JRCP PUTCH
+C44B 74 07     ; ADIA 07
+; Aの字を、カーソルの位置に5列書く
+C44D FA CF     ; CAL 1ACF           PUTCH:
+C44F FF BC     ; CAL 1FBC
+C451 02 04     ; LIA 04
+C453 34        ; PUSH
+C454 24        ; IXL                PC1:
+C455 78 C5 63  ; CALL C563  (PUT)
+C458 2F 05     ; LOOP PC1
+; Xを戻して呼び元へ。ROM側のRTNを利用する
+C45A 79 1A CF  ; JP 1ACF            X1CR:
+; 下位桁にならなければ先頭の文字を確認。A〜Fは変数、1桁の数字はエラー
+C45D 25        ; DXL                QV:
+C45E 75 31     ; SBIA 31  (&51-VARS)
+C460 67 20     ; CPIA 20  (VARS)
+C462 3B DE     ; JRCM ERR1
+C464 30        ; STP
+C465 04        ; IX
+C466 59        ; LDM                VALUE:
+C467 37        ; RTN
+; PRINT &式 は16進2桁。下位桁は10進表示と共用
+C468 78 C1 53  ; CALL C153  (EVAL)  PRH:
+C46B 58        ; SWP
+C46C 78 C4 43  ; CALL C443  (DIG)
+; 10進と16進の最後の1桁は共通
+C46F 8C        ; LP 0C              PRLAST:
+C470 59        ; LDM
+C471 78 C4 43  ; CALL C443  (DIG)   PRH2:
+C474 05        ; DX                 PRE:
+C475 24        ; IXL                PRE0:
+C476 67 1C     ; CPIA 1C
+C478 39 6D     ; JRZM PR1
+C47A 05        ; DX
+C47B 37        ; RTN
+; CLEAR　外のRAMを0で埋め、変数と入れ替える
+C47C 10 C6 00  ; LIDP C600          HCLE:
+C47F 56
+C480 00 9F     ; LII 9F
+C482 1F        ; FILD
+; 変数26個とC686h〜C69Fhを交換。終了時のPはCURを指し、MAINのFILMで使える
+C483 10 C6 86  ; LIDP C686          SWAPV:
+C486 A0        ; LP 20
+C487 00 19     ; LII 19
+C489 19        ; EXWD
+C48A 37        ; RTN
+; 配列の要素Aを読む(番地の下位を次の命令に書き込む)
+C48B 10 C4 91  ; LIDP C491  (AX1+2) AX:
+C48E 52        ; STD
+C48F 10 C6 00  ; LIDP C600          AX1:
+C492 57        ; LDD
+C493 04        ; IX
+C494 37        ; RTN
+; 英字のときは内部RAMの番地。次が記号ならA〜Fでも変数
+C495 24        ; IXL                OPND:
+; 文字コードから51hを引くと英字は0〜25だけになる。負側は8ビットで折り返す
+C496 75 51     ; SBIA 51            OPD:
+C498 67 1A     ; CPIA 1A
+C49A 2A 8F     ; JRNCP DIGIT
+C49C 74 20     ; ADIA 20  (VARS)
+C49E 30        ; STP
+C49F 24        ; IXL
+C4A0 66 40     ; TSIA 40
+C4A2 28 79     ; JRNZP AMBIG
+; ビット6が0なら16進の下位桁にはならない。右括弧だけ調べる
+C4A4 67 31     ; CPIA 31            VTEST:
+C4A6 59        ; LDM
+C4A7 39 1D     ; JRZM AX
+C4A9 37        ; RTN
+; 関数、&、文字定数、[E]
+C4AA 67 59     ; CPIA 59  (&99-&40) FUNC:
+C4AC 38 9D     ; JRZP FKEY
+C4AE 67 4A     ; CPIA 4A  (&8A-&40)
+C4B0 38 E8     ; JRZP FKEYIN
+C4B2 75 6E     ; SBIA 6E  (&AE-&40)
+C4B4 38 1F     ; JRZP FRND
+C4B6 43        ; DECA
+C4B7 38 4D     ; JRZP FPEE
+C4B9 57        ; LDD                SPEC:
+C4BA 67 1F     ; CPIA 1F
+C4BC 39 28     ; JRZM OPND
+C4BE 67 4B     ; CPIA 4B
+C4C0 38 09     ; JRZP FE
+C4C2 67 12     ; CPIA 12
+C4C4 7C C3 85  ; JPNZ C385  (ERR1)
+; 引用符で囲んだ1文字のコードを読む。閉じ引用符を飛ばし、FE末尾のIXで次の文字へ
+C4C7 24        ; IXL                FCHR:
+C4C8 04        ; IX
+C4C9 10  ; LIDPのコード。次の2バイトを読み飛ばす
+; [E]　定数01
+C4CA 02 01     ; LIA 01             FE:
+C4CC 04        ; IX
+C4CD 37        ; RTN
+; 「;」で終われば、進んだカーソルを残す
+C4CE 80        ; LP 00              PRK:
+C4CF 59        ; LDM
+C4D0 BA        ; LP 3A
+C4D1 DB        ; EXAM
+C4D2 05        ; DX
+C4D3 37        ; RTN
+; 関数RND n　0〜n-1の乱数。n-1を覆う2^k-1のマスクをかけ、超えたら引き直す
+C4D4 78 C4 95  ; CALL C495  (OPND)  FRND:
+C4D7 43        ; DECA
+C4D8 8D        ; LP 0D
+C4D9 DB        ; EXAM
+C4DA 59        ; LDM
+C4DB 03 FF     ; LIB FF
+C4DD D0        ; SC
+C4DE DA        ; EXAB               RN1:
+C4DF D2        ; SR
+C4E0 DA        ; EXAB
+C4E1 5A        ; SL
+C4E2 2B 05     ; JRNCM RN1
+C4E4 93        ; LP 13              RN2:
+C4E5 59        ; LDM
+C4E6 58        ; SWP
+C4E7 6B 02     ; TEST 02
+; 2msの印が立つまで数え、種に足す
+C4E9 42        ; INCA               RN3:
+C4EA 6B 02     ; TEST 02
+C4EC 39 04     ; JRZM RN3
+C4EE 44        ; ADM
+C4EF 92        ; LP 12
+C4F0 70 71     ; ADIM 71
+C4F2 59        ; LDM
+C4F3 93        ; LP 13
+C4F4 44        ; ADM
+C4F5 59        ; LDM
+C4F6 83        ; LP 03
+C4F7 DA        ; EXAB
+C4F8 46        ; ANMA
+C4F9 DA        ; EXAB
+C4FA 8D        ; LP 0D
+C4FB C7        ; CPMA
+C4FC 3B 19     ; JRCM RN2
+C4FE 37        ; RTN
+C4FF 60 00     ; ANIM 00            PRD1:
+C501 70 40     ; ADIM 40
+C503 2D B7     ; JRM PUTCH
+; 関数PEEK n　液晶の列
+C505 78 C4 95  ; CALL C495  (OPND)  FPEE:
+; 液晶の列番号を物理番地に変換。右半分は逆順
+C508 67 3C     ; CPIA 3C            C2D:
+C50A 3A 06     ; JRCP C2R
+C50C 03 B7     ; LIB B7
+C50E 83        ; LP 03
+C50F 45        ; SBM
+C510 DA        ; EXAB
+C511 10 C5 17  ; LIDP C517  (C2S+2) C2R:
+C514 52        ; STD
+C515 10 F8 00  ; LIDP F800          C2S:
+C518 57        ; LDD
+C519 05        ; DX
+C51A 04        ; IX
+C51B 37        ; RTN
+; ビット6が1で57h未満なら40h〜56h。上位桁がA〜Fのときだけ数値を試す
+C51C 67 57     ; CPIA 57            AMBIG:
+C51E 2B B9     ; JRNCM VALUE
+C520 20        ; LDP
+C521 67 26     ; CPIA 26  (VARS+6)
+C523 2B BE     ; JRNCM VALUE
+C525 05        ; DX
+C526 74 EA     ; ADIA EA  (256+10-VARS)
+C528 2C 07     ; JRP NUM
+; 英字以外。11hを加えると元のコードから40hを引いた値になり、0〜9はそのまま上位桁
+C52A 74 11     ; ADIA 11            DIGIT:
+C52C 67 0A     ; CPIA 0A
+C52E 2B 85     ; JRNCM FUNC
+C530 58        ; SWP                NUM:
+C531 8D        ; LP 0D
+C532 DB        ; EXAM
+C533 24        ; IXL
+C534 75 40     ; SBIA 40            SECOND:
+C536 67 0A     ; CPIA 0A
+C538 3A 09     ; JRCP LOW
+C53A 75 11     ; SBIA 11
+C53C 67 06     ; CPIA 06
+C53E 2B E2     ; JRNCM QV
+C540 74 0A     ; ADIA 0A
+C542 44        ; ADM                LOW:
+C543 24        ; IXL
+; 2桁の定数でもVTESTと同じ判定をその場で行い、添字の処理だけを共有
+C544 67 31     ; CPIA 31            NTEST:
+C546 59        ; LDM
+C547 39 BD     ; JRZM AX
+C549 37        ; RTN
+; 関数KEY n　キーの行を1回だけ読む。80h未満はIA、80h以上はIBに出す
+C54A 78 C4 95  ; CALL C495  (OPND)  FKEY:
+C54D 12 5C     ; LIP 5C
+C54F 67 80     ; CPIA 80
+C551 3A 04     ; JRCP FK1
+C553 50        ; INCP
+C554 64 07     ; ANIA 07
+C556 DB        ; EXAM               FK1:
+C557 5D        ; OUTA
+C558 DD        ; OUTB
+C559 DA        ; EXAB
+C55A 4E 08     ; WAIT 08
+C55C 4C        ; INA
+C55D DA        ; EXAB
+C55E DB        ; EXAM
+C55F 5D        ; OUTA
+C560 DD        ; OUTB
+C561 DA        ; EXAB
+C562 37        ; RTN
+; 左60列はそのまま描画。右60列はB7hから列番号を引く。120列目以降は進めない
+C563 8D        ; LP 0D              PUT:
+C564 DB        ; EXAM
+C565 80        ; LP 00
+C566 59        ; LDM
+C567 67 3C     ; CPIA 3C
+C569 3A 0A     ; JRCP PUT1
+C56B 67 78     ; CPIA 78
+C56D 2A 21     ; JRNCP PUR
+C56F 03 B7     ; LIB B7
+C571 83        ; LP 03
+C572 45        ; SBM
+C573 DA        ; EXAB
+; 有効な列だけIを進める。GRADの衝突はWに累積する
+C574 40        ; INCI               PUT1:
+C575 10 C5 7B  ; LIDP C57B  (PUS+2)
+C578 52        ; STD
+C579 10 F8 00  ; LIDP F800          PUS:
+C57C BA        ; LP 3A
+C57D 62 80     ; TSIM 80
+C57F 38 0D     ; JRZP PU2
+C581 8D        ; LP 0D
+C582 59        ; LDM
+C583 DA        ; EXAB
+C584 57        ; LDD
+C585 83        ; LP 03
+C586 46        ; ANMA
+C587 8D        ; LP 0D
+C588 47        ; ORMA
+C589 DA        ; EXAB
+C58A 45        ; SBM
+C58B B6        ; LP 36
+C58C 47        ; ORMA
+; DEGは模様、GRADは(元 OR 模様)−(元 AND 模様)がTMPにある
+C58D 8D        ; LP 0D              PU2:
+C58E 53        ; MVDM
+C58F 37        ; RTN                PUR:
+; CALL n　カーソル(列で持つ)←5n
+C590 59        ; LDM                HCAL:
+C591 BA        ; LP 3A
+C592 DB        ; EXAM
+C593 59        ; LDM
+C594 D1        ; RC
+C595 5A        ; SL
+C596 5A        ; SL
+C597 44        ; ADM
+C598 37        ; RTN
+; INKEY$。Xを復帰し、項の直後を指す
+C599 FA CF     ; CAL 1ACF           FKEYIN:
+C59B FF 44     ; CAL 1F44
+C59D FA CF     ; CAL 1ACF
+C59F 04        ; IX
+C5A0 37        ; RTN
+; SQR　液晶の白黒を反転
+C5A1 03 F7     ; LIB F7             HSQR:
+C5A3 02 FF     ; LIA FF
+C5A5 F1 EE     ; CAL 11EE
+C5A7 78 C5 AD  ; CALL C5AD  (SQ1)
+C5AA 86        ; LP 06
+C5AB 70 04     ; ADIM 04
+C5AD 02 3B     ; LIA 3B             SQ1:
+C5AF 34        ; PUSH
+C5B0 83        ; LP 03
+C5B1 06        ; IY                 SQ2:
+C5B2 57        ; LDD
+C5B3 03 FF     ; LIB FF
+C5B5 45        ; SBM
+C5B6 53        ; MVDM
+C5B7 2F 07     ; LOOP SQ2
+C5B9 37        ; RTN
+; 1枠2バイト×11。行の先頭番地だけを保持し、行番号は本文を参照する。起動時に全枠を消す
+C5BA 00 00 00 00 00 00 00 00 00 00 00 00  ; CACHE:
+C5C6 00 00 00 00 00 00 00 00 00 00

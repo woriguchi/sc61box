@@ -58,8 +58,8 @@ def test_search_in_list():
     assert app.menu is not None
     every = len(app.menu.items)
     app.handle(ev(pygame.TEXTINPUT, text="/"))
-    app.handle(ev(pygame.TEXTINPUT, text="素数"))
-    assert app.menu is not None and [p.name for p in app.menu.items] == ["primes"]
+    app.handle(ev(pygame.TEXTINPUT, text="もぐら"))
+    assert app.menu is not None and [p.name for p in app.menu.items] == ["mogura"]
     app.handle(ev(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0, unicode="", scancode=0))
     assert app.menu is not None and len(app.menu.items) == every
     app.handle(ev(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0, unicode="", scancode=0))

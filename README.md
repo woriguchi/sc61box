@@ -8,7 +8,7 @@ sc61boxは、SHARPのポケコン(PC-1251・PC-1245・PC-1261・PC-1350)のCPU S
 
 <p>
 <img src="images/demo-1251.gif" width="49%" alt="PC-1251で、マシン語の弾むボールを動かすところ">
-<img src="images/demo-1245.gif" width="49%" alt="PC-1245で、マシン語の1ドットずつ流れる文字を動かすところ">
+<img src="images/demo-1245.gif" width="49%" alt="PC-1245で、PC-インタープリタ2のゲームJUMP 45を動かすところ">
 <img src="images/demo-1261.gif" width="49%" alt="PC-1261で、マシン語の2行にわたって弾むボールを動かすところ">
 <img src="images/demo-1350.gif" width="49%" alt="PC-1350で、マシン語の液晶いっぱいに弾むボールを動かすところ">
 </p>
@@ -72,7 +72,7 @@ git reset --hard origin/main
 
 ```sh
 uv run sc61box --model 1261    # 機種を選ぶ(1250、1251、1255、1245、1260、1261、1262、1350)
-uv run sc61box primes --run    # 見本のプログラムを読み込んで実行する
+uv run sc61box mogura --run    # 見本のプログラムを読み込んで実行する
 uv run sc61box --norom         # ROMを使わずに起動する
 uv run sc61box --norom --no-basic  # BASICなしで、マシン語の作業欄だけを使う
 uv run sc61box --lang en       # 画面を英語にする
@@ -91,7 +91,7 @@ uv run sc61box --help          # オプションの一覧
 
 ## 見本のプログラム
 
-`programs/`に、BASICとマシン語の見本(弾むボール、ブロック崩し、PC-1350の擬似3Dレースなど)があります。PiO 1986年8月号の「PC-インタープリタ」([Fan_PC-1251](https://x.com/pio1986_10)氏作)と、そのもぐらたたきは、作者の了解を得て収録しています(どちらもROMなしで動作します)。PC-インタープリタで書いたゲームOIL LINE(`programs/pc1251/oil.bas`)もあります。[`doc/pcinterp.pdf`](doc/pcinterp.pdf)は、PC-インタープリタを1命令ずつ解説した小冊子『PC-インタープリタを読む』(おりぐち)です。PC-1261用には、COR氏のコンパイラLC-3(ポケコン・ジャーナル1989年6月号)とその見本を収録しています(ROMなしで動作します)。
+`programs/`に、BASICとマシン語の見本(弾むボール、ブロック崩し、PC-1350の擬似3Dレースなど)があります。PiO 1986年8月号の「PC-インタープリタ」([Fan_PC-1251](https://x.com/pio1986_10)氏作)と、そのもぐらたたきは、作者の了解を得て収録しています。PC-インタープリタで書いたゲームOIL LINE(`programs/pc1251/oil.bas`)もあります。PC-インタープリタを高速化し、スクロールなどを加えた[PC-インタープリタ2](https://github.com/woriguchi/pcint2)のゲームは、PC-1251用のCAVE FLYとUFO SHOT、PC-1245用のJUMP 45とSQUASH 45を収録しています。どれもROMなしで動作します。[`doc/pcinterp.pdf`](doc/pcinterp.pdf)は、PC-インタープリタを1命令ずつ解説した小冊子『PC-インタープリタを読む』(おりぐち)です。
 
 ## アセンブラ
 
@@ -116,8 +116,6 @@ uv run python tools/asm61860.py vline.asm vline.hex
 
 ## 権利について
 
-このエミュレータのコードと画像は、MITライセンスで公開しています([LICENSE](LICENSE))。`programs/`の見本のプログラムも、大部分はこのエミュレータのために作成したもので、同じくMITライセンスです。ただし、`programs/pc1261/`の`lc3.hex`(コンパイラLC-3)と、`lc3-`で始まる見本のうち記事のソース(`lc3-hello`、`lc3-move`、`lc3-chars`)は、LC-3の作者COR氏(GitHubではhiroog氏)の著作物で、MITライセンスには含まれません。作者が2018年1月3日の[ブログ記事](https://wlog.flatlib.jp/archive/1/2018-1-3)で「LC-3 の配布に関しては自由に行っていただいて構いません。ダンプリスト、バイナリ等、任意に掲載していただいて結構です。」と述べているのに従って同梱しています。コンパイラは[hiroog/LC3_Compiler](https://github.com/hiroog/LC3_Compiler)の`LC-3.bin`を元にしています。
-
-`programs/`の`pcint.hex`(PC-インタープリタ)と`mogura.bas`(もぐらたたき)は、PiO 1986年8月号の記事の作者[Fan_PC-1251](https://x.com/pio1986_10)氏の著作物で、MITライセンスには含まれません。作者の了解を得て同梱しています。
+このエミュレータのコードと画像は、MITライセンスで公開しています([LICENSE](LICENSE))。`programs/`の見本のプログラムも、大部分はこのエミュレータのために作成したもので、同じくMITライセンスです。ただし、`programs/`の`pcint.hex`(PC-インタープリタ)と`mogura.bas`(もぐらたたき)は、PiO 1986年8月号の記事の作者[Fan_PC-1251](https://x.com/pio1986_10)氏の著作物で、MITライセンスには含まれません。作者の了解を得て同梱しています。
 
 SHARPはシャープ株式会社の商標です。このエミュレータは個人が開発した非公式のもので、シャープ株式会社とは関係ありません。

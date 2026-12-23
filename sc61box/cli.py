@@ -7,7 +7,7 @@ uv run sc61box --model 1261  # PC-1261として起動する(1260、1262も選べ
 uv run sc61box --model 1350 --card 16  # PC-1350として、16KBのRAMカードを差して起動する
 uv run sc61box --type prog.bas # 起動後にファイルの中身をキー入力する
 uv run sc61box --load dump.txt # 16進ダンプをRAMへ書き込む
-uv run sc61box primes --run  # プログラムのフォルダのprimes.basを読み込んで実行する
+uv run sc61box mogura --run  # プログラムのフォルダのmogura.basを読み込んで実行する
 """
 
 import os

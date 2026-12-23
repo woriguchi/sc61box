@@ -368,11 +368,11 @@ BUNDLED = os.path.join(os.path.dirname(__file__), "..", "programs")
 
 @pytest.mark.parametrize(
     ("model", "name"),
-    [("1251", "pc1251/ball"), ("1251", "pc1251/break"), ("1251", "pc1251/scroll"),
+    [("1251", "pc1251/ball"), ("1251", "pc1251/break"),
      ("1245", "pc1245/break"), ("1261", "pc1261/ball"), ("1350", "pc1350/ball")],
 )  # fmt: skip
 def test_bundled_programs_without_rom(model, name):
-    """同梱の弾むボール、ブロック崩し、文字を流す見本は、ROMなしでも遊べて、BRKで戻る"""
+    """同梱の弾むボール、ブロック崩しは、ROMなしでも遊べて、BRKで戻る"""
     from sc61box import programs
 
     prog = programs.load_program(os.path.join(BUNDLED, name + ".bas"))

@@ -28,6 +28,7 @@ from .using import Format
 Steps = Generator[int, None, None]
 
 CALL_STACK = 0x58  # CALLで呼んだ先の頭でのR
+LINE_NUMBER = 0x1E  # 実行中の行番号の2バイト。BREAKの知らせに出す(PC-1251系。観察)
 STATUS = 0x15  # CALLから戻るときにBASICが見る、内部RAMの状態の番地(PC-1251系。観察)
 OUTER = CALL_STACK + 2  # 戻り番地の上の2バイト(内部RAM)
 RETURN = 0x1FFE  # CALLで積む戻り番地(ROMの番地。ここへRTNで戻ればBASICに戻る)
@@ -941,6 +942,7 @@ class Basic:
             yield from self._typed_steps(code, steps, rest)
         finally:
             r.settle()  # 書き戻しの途中でやめたら書き終える
+        self.keys.ignore_held()  # 計算やCALLのあいだから押しているキーは打たない(観察)
 
     def _typed_steps(
         self, code: bytes, steps: Generator[int, None, Decimal | bytes | None], rest: int
@@ -1091,6 +1093,7 @@ class Basic:
         left = self.runner.meter.take()  # 止まるまでの計算の時間
         if left:
             yield left
+        self.keys.ignore_held()  # 実行中から押しているキーは打たない(観察)
 
     def _direct(self, code: bytes, mode: str) -> Generator[int, None, Decimal | bytes | None]:
         """行番号のない行を実行する。命令は液晶を自分で変えてNoneを返し、式と代入は液晶に
@@ -1345,6 +1348,7 @@ class Basic:
         ↑なら押しているあいだPRINTの行を出し、離すとそこで止まる(観察)"""
         r = self.runner
         self.where = "print"
+        self.keys.ignore_held()  # 出す前から押しているENTERでは進まない(観察)
         while True:
             if self.m.brk or self.mode != r.mode:
                 r.resume = (r.addr, r.pos)
@@ -1402,6 +1406,7 @@ class Basic:
         self.state = "input-wait"
         r = self.runner
         self.where = "input"
+        self.keys.ignore_held()
         while True:
             if self.m.brk or self.mode != r.mode:
                 r.resume = (r.addr, r.stmt)  # CONTでINPUTからやり直す
@@ -1507,6 +1512,8 @@ class Basic:
                 self.m.mem[self.TEXT_POINTER] = at & 0xFF
                 self.m.mem[self.TEXT_POINTER + 1] = at >> 8
                 cpu.ram[STATUS] = 0x10 if self.where == "run" else 0x00  # 実行中かのフラグ(観察)
+                number = self.m.mem[r.addr : r.addr + 2] if self.where == "run" else bytes(2)
+                cpu.ram[LINE_NUMBER : LINE_NUMBER + 2] = number
                 # 戻り番地の上。マシン語がここを書き換えたかで、打った行のBREAKを決める
                 cpu.ram[OUTER : OUTER + 2] = bytes(2)
         if self.EVALUATOR.WORK is not None:
@@ -1597,23 +1604,26 @@ class Basic:
         観察: E3h 00hなら300、EFh 00hなら「(4Fh)00」)。RAMの中になければ0"""
         m = self.m
         lo = m.model.ram[0]
-        digits = [0]
         for a in range(start, lo - 1, -1):
             if m.mem[a] >= 0xE0:
-                n = m.mem[a + 1]
-                digits = [m.mem[a] & 0x0F, n >> 4, n & 0x0F]
-                break
+                return self._line_digits(m.mem[a], m.mem[a + 1])
+        return self._line_digits(0, 0)
+
+    def _line_digits(self, high: int, low: int) -> bytes:
+        """行番号の2バイトを字にする"""
+        digits = [high & 0x0F, low >> 4, low & 0x0F]
         while len(digits) > 1 and digits[0] == 0:
             digits.pop(0)
         return bytes(self.EVALUATOR.DIGIT_BASE + d for d in digits)
 
-    def _pointed_line(self, at: int) -> tuple[int, int, int] | None:
-        """番地atを含む、登録した行の(行番号, 行の番地, 行の中の位置)"""
+    def _pointed_line(self, at: int, before: bool = False) -> tuple[int, int, int] | None:
+        """番地atを含む、登録した行の(行番号, 行の番地, 行の中の位置)。beforeなら、行番号と
+        その前のバイトを指していても、その行の頭とみる"""
         m = self.m
         for number, a in self.PROGRAM.lines(m):
             head = a + self.LINE_HEAD
-            if head <= at < self.PROGRAM.next_line(m, a) - 1:
-                return number, a, at - head
+            if (a - 1 if before else head) <= at < self.PROGRAM.next_line(m, a) - 1:
+                return number, a, max(at - head, 0)
         return None
 
     def _call_outer(self, base: int) -> None:
@@ -1626,12 +1636,13 @@ class Basic:
         self.runner.pos = max(0, x + 1 - base)
 
     def _call_ended(self, end: str, running: bool, base: int) -> None:
-        """CALLから、エラーかBREAKで戻った。エラーの行は、TEXT_POINTERの番地が指す行。BREAKは
-        CALLの行で止まり(打った行なら0)、CONTはポインタが指す文の次の文から続ける(観察)"""
+        """CALLから、エラーかBREAKで戻った。エラーの行は、TEXT_POINTERの番地が指す行。BREAKの
+        行番号は内部RAMのLINE_NUMBERの2バイトで、↑で出す行はポインタが指す行。CONTは
+        ポインタが指す文の次の文から続ける(観察)"""
         m, r = self.m, self.runner
         assert self.TEXT_POINTER is not None
         at = m.mem[self.TEXT_POINTER] | m.mem[self.TEXT_POINTER + 1] << 8
-        pointed = self._pointed_line(at)
+        pointed = self._pointed_line(at, end == "break")
         if end == "error":
             number = m.cpu.ram[0x14]
             if not running and not any(m.cpu.ram[OUTER : OUTER + 2]):
@@ -1642,12 +1653,14 @@ class Basic:
             if pointed is None:
                 raise LineError(number, 0, 0, self._scanned_line(at - 1))
             raise LineError(number, pointed[0], pointed[2])  # 位置はポインタの指すバイト(観察)
+        shown = self._line_digits(*m.cpu.ram[LINE_NUMBER : LINE_NUMBER + 2])
         if pointed is not None:
-            _, a, pos = pointed
+            line, a, pos = pointed
             r.resume = (a, r.statement_end(self.PROGRAM.body(m, a), pos + 1))
-        else:
-            r.resume = (r.addr, r.pos) if running else None
-        raise Break(self.PROGRAM.number_at(m, r.addr) or 0 if running else 0, r.stopped_pos())
+            raise Break(line, pos, shown=shown)
+        r.resume = (r.addr, r.pos) if running else None
+        line = self.PROGRAM.number_at(m, r.addr) or 0 if running else 0
+        raise Break(line, r.stopped_pos(), shown=shown)
 
     def _stop_message(self, e: Break | LineError) -> None:
         """「BREAK IN 行番号」か「ERROR 番号 IN 行番号」を出す"""
@@ -1659,7 +1672,8 @@ class Basic:
             self.screen.symbol(self.ERROR_MARK, True)
             self.state = "program-error"
         else:
-            self._message(self._codes(f" BREAK IN {e.line}"))
+            line = self._codes(str(e.line)) if e.shown is None else e.shown
+            self._message(self._codes(" BREAK IN ") + line)
             self.state = "break"
         self.stopped_at = (e.line, e.pos)
 

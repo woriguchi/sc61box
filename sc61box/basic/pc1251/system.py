@@ -51,6 +51,13 @@ class Basic(system.Basic):
         self.screen.symbol("DE", True)
         self.screen.symbol("G", True)
 
+    def _enter(self, mode: str):
+        """答えを出しているときにENTERだけを押すと、答えを消して>を出す(観察)"""
+        answered = self.state == "result"
+        yield from super()._enter(mode)
+        if answered:
+            self._prompt()
+
     def _show_mode(self, mode: str) -> None:
         for name, on in (("RUN", "RUN"), ("PRO", "PRO"), ("RESERVE", "RSV")):
             self.screen.symbol(name, mode == on)

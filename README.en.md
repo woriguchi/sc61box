@@ -8,7 +8,7 @@ sc61box is an emulator of the SC61860, the CPU of the SHARP PC-1251, PC-1245, PC
 
 ![Switching on a PC-1251 and starting the machine-code bouncing ball with CALL &C000](images/demo-1251.gif)
 
-![Switching on a PC-1245 and starting the machine-code dot-by-dot text scroller with CALL &C100](images/demo-1245.gif)
+![JUMP 45, a PC-Interpreter 2 game, running on a PC-1245](images/demo-1245.gif)
 
 ![Switching on a PC-1261 and starting the machine-code ball that bounces across both LCD lines with CALL &5A00](images/demo-1261.gif)
 
@@ -83,7 +83,7 @@ A folder cloned under the old name (pc1251-emulator) is updated the same way, an
 
 ```sh
 uv run sc61box --scale 0.8     # smaller window
-uv run sc61box primes --run    # load the bundled primes.bas and run it
+uv run sc61box mogura --run    # load the bundled mogura.bas and run it
 uv run sc61box ~/prog/game.bas  # load a file by path
 uv run sc61box --fresh         # start without the saved RAM
 uv run sc61box --norom         # run without the ROM, on the ROM-less BASIC
@@ -109,7 +109,7 @@ The [English guide](doc/guide.en.md) describes the rest:
 - the display language
 - loading BASIC text (`.bas`) and hex dumps (`.hex`, or `.dmp` from PokecomGO+) from the program list, and where to put programs
 - the keys and the gamepad
-- the bundled programs (Breakout, the PC-Interpreter), the printer and cassette audio (wav)
+- the bundled programs (Breakout, the PC-Interpreter and PC-Interpreter 2), the printer and cassette audio (wav)
 - running as a PC-1250, PC-1255, PC-1245, PC-1261 or PC-1350
 
 ## Assembler
@@ -149,8 +149,6 @@ This emulator was written with reference to the following emulators. Many thanks
 
 ## Rights
 
-The emulator's code and artwork are released under the MIT License ([LICENSE](LICENSE)). Most of the sample programs in `programs/` were also written for this emulator and are covered by the same license. The exceptions: `lc3.hex` (the LC-3 compiler) and the article sources among the `lc3-` samples in `programs/pc1261/` (`lc3-hello`, `lc3-move`, `lc3-chars`) are works by LC-3's author COR (hiroog on GitHub) and are not covered by the MIT License. They are included under the author's statement in his [blog post of 3 January 2018](https://wlog.flatlib.jp/archive/1/2018-1-3) that LC-3 may be distributed freely and that dump lists, binaries and the like may be published as anyone likes.
-
-`pcint.hex` (the PC-Interpreter) and `mogura.bas` (the mole-bashing game) in `programs/` are works by [Fan_PC-1251](https://x.com/pio1986_10), the author of the article in the August 1986 issue of PiO, and are not covered by the MIT License. They are included with the author's permission.
+The emulator's code and artwork are released under the MIT License ([LICENSE](LICENSE)). Most of the sample programs in `programs/` were also written for this emulator and are covered by the same license. The exceptions are `pcint.hex` (the PC-Interpreter) and `mogura.bas` (the mole-bashing game), which are works by [Fan_PC-1251](https://x.com/pio1986_10), the author of the article in the August 1986 issue of PiO, and are not covered by the MIT License. They are included with the author's permission.
 
 SHARP is a trademark of Sharp Corporation. This is an unofficial emulator made by an individual and has no connection with Sharp Corporation.

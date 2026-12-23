@@ -1,5 +1,6 @@
 """ROMなしのBASICのPC-1261系とPC-1350の部分が、ROMのある本体と同じか"""
 
+import os
 from decimal import Decimal
 
 import pytest
@@ -1265,6 +1266,8 @@ def test_call_entry_registers_like_rom(line, prog):
         assert got[2:8] == _call_entry(boot("1261")[0], line, prog)[2:8]
 
 
+LC3 = os.path.join(os.path.dirname(__file__), "private", "pc1261", "lc3.hex")  # 配布しない
+
 # 液晶に出るはずの字と、それを見るフレーム、そのあと押すキー(フレーム、キー)。キーを押したあとは、
 # 押す前と液晶が違うはず
 LC3_SAMPLES = {
@@ -1275,6 +1278,7 @@ LC3_SAMPLES = {
 }
 
 
+@pytest.mark.skipif(not os.path.exists(LC3), reason="コンパイラLC-3のファイルがない")
 @pytest.mark.parametrize("name", list(LC3_SAMPLES))
 def test_lc3_samples_run_without_rom(name):
     """コンパイラLC-3でコンパイルしたサンプルが、ROMなしの本体(PC-1261)で、ROMの番地でやめずに動く"""
@@ -1286,8 +1290,9 @@ def test_lc3_samples_run_without_rom(name):
     shown, look, keys = LC3_SAMPLES[name]
     app = make_app("1261", frames=30, norom=True)
     m = app.m
-    prog = programs.find(name, "1261")
-    assert prog is not None and m.basic is not None
+    prog = programs.load_program(os.path.join(os.path.dirname(LC3), name + ".bas"))
+    prog.model = "1261"
+    assert m.basic is not None
     basic = m.basic
     m.cpu.ram[2:8] = b"\x5a" * 6  # 前に動かしたマシン語が残した値(保存したRAMから戻したときなど)
     app.open_program(prog, run=True)
@@ -2235,6 +2240,7 @@ def test_state_restore_keeps_graphics_cursor_1350():
     state = json.loads(json.dumps(m.snapshot()))
     m = basic_machine("1350")
     m.restore(state)
+    m.run(CLOCK // 10)  # 戻した瞬間から押しているENTERは数えない
     play(m, [("type", "\n"), ("wait", 1)])
     assert (m.mem[0x7200 + 0x40 + 10], m.mem[0x7200 + 0x40 + 11]) == (1, 2)
 

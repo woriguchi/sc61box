@@ -2493,6 +2493,26 @@ MESSAGES: dict[str, dict[str, str | tuple[str, str]]] = {
         "ja": "内部RAMの1C番地からJ+1バイトをXへ",
         "en": "J+1 bytes from internal RAM 1C → X",
     },
+    "rom.1251.y2x": {
+        "ja": "YからJ+1バイトをXへ",
+        "en": "copy J+1 bytes from Y to X",
+    },
+    "rom.1251.x2y": {
+        "ja": "XからJ+1バイトをYへ",
+        "en": "copy J+1 bytes from X to Y",
+    },
+    "rom.1251.exx0c": {
+        "ja": "Xと内部RAMの0C番地からのJ+1バイトを交換",
+        "en": "exchange J+1 bytes between X and internal RAM at 0C",
+    },
+    "rom.1251.x21c": {
+        "ja": "XからJ+1バイトを内部RAMの1C番地へ",
+        "en": "copy J+1 bytes from X to internal RAM at 1C",
+    },
+    "rom.1251.x2p": {
+        "ja": "XからJ+1バイトをPの指す内部RAMへ写す",
+        "en": "copy J+1 bytes from X to internal RAM at P",
+    },
     "rom.1251.pushx": {
         "ja": "XからJ+1バイトをスタックに積む",
         "en": "push J+1 bytes from X onto the stack",

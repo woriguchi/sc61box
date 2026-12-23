@@ -37,14 +37,24 @@ class Break(Exception):
     keyに入れ、その字を打ち始める)
     mode: 実行中か、PRINT・INPUTの待ちで、モードを変えた。新しいモードの>を出す
     quiet-end: CALLのマシン語が内部RAMの15hを止める値にして戻った。液晶はそのまま(CONTはできない)
+
+    shownは、lineの代わりに知らせに出す字(CALLのマシン語が行番号を書いて止めたとき)
     """
 
-    def __init__(self, line: int, pos: int = 0, kind: str = "stop", key: str = "") -> None:
+    def __init__(
+        self,
+        line: int,
+        pos: int = 0,
+        kind: str = "stop",
+        key: str = "",
+        shown: bytes | None = None,
+    ) -> None:
         super().__init__(f"BREAK IN {line}")
         self.line = line
         self.pos = pos
         self.kind = kind
         self.key = key
+        self.shown = shown
 
 
 class LineError(Exception):

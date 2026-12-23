@@ -1,6 +1,6 @@
 [project]
 name = "sc61box"
-version = "0.7.11"
+version = "0.7.12"
 description = "SHARPのポケコン(PC-1251/1245/1261/1350)のエミュレータ(ROMなしでBASICとマシン語が動き、ROMを置けばそのROMで動く)"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -51,5 +51,7 @@ extend-immutable-calls = ["typer.Option", "typer.Argument"]
 
 [tool.pyrefly]
 search-path = [".", "tools", "tests"]
+# ブラウザ版(js/)のフォルダを、sc61box/web.pyがimportするPyodideのjsモジュールと取り違えないように
+replace-imports-with-any = ["js"]
 # 筐体の描画コード(型の注釈がない)は検査しない
 project-excludes = ["tools/body_art.py", "tools/art_1245.py"]

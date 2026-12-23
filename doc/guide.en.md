@@ -10,7 +10,7 @@ The screen text can be English or Japanese. Choose "English" or "日本語" in t
 
 ## Program files
 
-Programs put in `~/.sc61box/programs/` appear in the program list (Cmd+O, or Ctrl+O on Windows). Select a row and press "Load and run" (Enter) or "Load only" (Shift+Enter). You can also drop a file onto the window. If a file cannot be loaded, nothing is written and a message appears at the bottom of the window. "Undo program load" in the "Machine" menu goes back to the state just before loading. `programs/` has samples: primes, a text animation, a display-during-calculation demo, a machine-code dot-by-dot text scroller, a machine-code bouncing ball, breakout, the PC-Interpreter and a mole-bashing game.
+Programs put in `~/.sc61box/programs/` appear in the program list (Cmd+O, or Ctrl+O on Windows). Select a row and press "Load and run" (Enter) or "Load only" (Shift+Enter). You can also drop a file onto the window. If a file cannot be loaded, nothing is written and a message appears at the bottom of the window. "Undo program load" in the "Machine" menu goes back to the state just before loading. `programs/` has samples: a machine-code bouncing ball, breakout, games for the PC-Interpreter and for PC-Interpreter 2, and others for the PC-1261 and PC-1350.
 
 Three kinds of file can be loaded. A `.bas` and a `.hex` with the same name form one program: the dump is written first, then the BASIC goes in.
 
@@ -173,6 +173,8 @@ Start the game from the program list, then hold down the number key (1–6) of t
 
 `programs/pc1251/oil.bas` is OIL LINE, a game written for the PC-Interpreter by the author of this emulator, after the FX-702P game "OIL MAN" (it is covered by the MIT License). Strike oil, then lay a pipeline to the tank at the harbour on the right while fighting off guerrillas. At the start of each stage oil flows from your reserve (the bar on the left) to your combat unit; stop it with U or `.`. Move with 1 and 3, tap `.` to drill and hold `.` to lay pipe. Press 2 to call the combat unit: it fights a gunman or defuses a bomb. In a gunfight, shoot with `.` and hold 2 to duck. The game ends when the reserve runs out; DEF A plays again.
 
+[PC-Interpreter 2](https://github.com/woriguchi/pcint2) is a faster redesign of the PC-Interpreter with dot scrolling, sprites with hit detection and subroutines. Four of its games are included: `fly.bas` (CAVE FLY) and `ufo.bas` (UFO SHOT) in `programs/pc1251/`, and `jump45.bas` (JUMP 45) and `squash45.bas` (SQUASH 45) in `programs/pc1245/`. Each loads the `pcint2.hex` in the same folder. They run without a ROM and are covered by the MIT License. DEF A plays again after BRK.
+
 [`doc/pcinterp.pdf`](pcinterp.pdf) is "PC-インタープリタを読む" (Reading the PC-Interpreter, by origuchi), a booklet in Japanese that reads the program instruction by instruction.
 
 ## Printer
@@ -211,7 +213,7 @@ With `--model 1245` the emulator starts as a PC-1245, which uses a ROM different
 
 ```sh
 uv run sc61box --model 1245
-uv run sc61box --model 1245 primes --run
+uv run sc61box --model 1245 jump45 --run
 ```
 
 The program list, exporting, shortcuts and running programs with DEF work as on the PC-1251. The differences are:
@@ -234,7 +236,6 @@ With `--model 1261` the emulator starts as a PC-1261, a model with a two-line, 2
 uv run sc61box --model 1261
 uv run sc61box --model 1261 ball --run  # the bouncing ball sample
 uv run sc61box --model 1261 hello --run  # load and run the sample hello.bas
-uv run sc61box --model 1261 lc3-block --run  # compile a breakout game with the LC-3 compiler and play
 ```
 
 The program list, export, shortcuts, DEF-key execution and cassette audio work as on the PC-1251. The differences:
@@ -244,8 +245,7 @@ The program list, export, shortcuts, DEF-key execution and cassette audio work a
 - SHIFT+8 (カナ) switches to katakana input. Each key then enters the kana printed at its lower right, and with SHIFT the one at its upper right; keys marked with a dot give small kana (ァ, ッ and so on) with SHIFT. Kana typed or pasted on the PC (full-width, half-width or hiragana) are entered by switching to kana input and back afterwards; voiced marks become ゛ (SHIFT+−) and ゜ (SHIFT++) after the kana.
 - RAM is 10 KB, with 9342 bytes free (`MEM`). The PC-1260 has 4 KB with 3198 bytes free.
 - Pasted text is typed at about 0.22 seconds per key stroke.
-- PC-1261 samples are in `programs/pc1261/` (the PC-1260 has too little RAM for LC-3 and its samples). `ball` is machine code in which a ball bounces across both LCD lines while moving right.
-- The LC-3 compiler (by COR, Pocket Computer Journal, June 1989) is included as `programs/pc1261/lc3.hex`. It compiles a game-oriented language with one-byte integers, whose source is typed in as a BASIC program, into machine code. Choosing "LC-3コンパイラ" in the list writes the compiler and moves the BASIC area out of its way. Then type the source in PRO mode, compile it with `CALL &4000` and run it with `CALL &4900`. Three samples from the article (`lc3-hello`, `lc3-move`, `lc3-chars`) and a breakout game (`lc3-block`, paddle on 8 and 2) compile and run as soon as they are chosen. The compiler and the samples also run without the ROM. The compiler is `LC-3.bin` from [hiroog/LC3_Compiler](https://github.com/hiroog/LC3_Compiler) (see [Rights](../README.en.md#rights)).
+- PC-1261 samples are in `programs/pc1261/`. `ball` is machine code in which a ball bounces across both LCD lines while moving right.
 - RAM is saved to `~/.sc61box/ram-1261.bin` (`ram-1260.bin`, `ram-1262.bin`).
 
 ## Running as a PC-1350

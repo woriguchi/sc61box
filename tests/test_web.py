@@ -223,7 +223,7 @@ def test_web_build_uses_only_public_files(tmp_path):
     build.build(str(tmp_path), cdn=True)
     names = zipfile.ZipFile(tmp_path / "app.zip").namelist()
     assert "sc61box/web.py" in names and "fonts/SourceCodePro-Regular.otf" in names
-    assert "programs/anime.bas" in names
+    assert "programs/mogura.bas" in names
     assert not [n for n in names if n.startswith(("rom/", "programs/private/", "programs/src/"))]
     for name in ("favicon.ico", "icon.png", "logo.png", "logo-light.png", "manifest.webmanifest",
                  *build.HOME_ICONS.values()):  # fmt: skip

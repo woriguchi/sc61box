@@ -57,6 +57,37 @@ def m():
     return new_machine("1251", rom=False)
 
 
+@pytest.mark.parametrize(
+    "dest,j,data", [(0x18, 1, b"\x34\x12"), (5, 2, b"\x34" * 3), (0x7F, 1, b"\x34\x12")]
+)
+def test_x_to_p(m, dest, j, data):
+    """Pの指す所への写し、転送元との重なり、内部RAMの端の折り返し"""
+    cpu = m.cpu
+    cpu.r, cpu.p, cpu.q, cpu.ram[1] = 0x5C, dest, 0x20, j
+    cpu.ram[4:7] = b"\x34\x12\x56"
+    assert call(m, "X2P") == 13 + 2 * j
+    assert bytes(cpu.ram[(dest + k) & 0x7F] for k in range(j + 1)) == data
+    assert (cpu.p, cpu.q) == ((dest + j + 1) & 0x7F, 5 + j)
+
+
+def test_register_transfers_1245():
+    """XをYに退避して戻し、2つの分岐先を保存する。ROMを用意しなくても検査できる。"""
+    m = new_machine("1245", rom=False)
+    cpu = m.cpu
+    cpu.r, cpu.ram[1] = 0x5C, 1
+    first, second = b"\x12\xc1", b"\x34\xc2"
+    cpu.ram[4:6] = first
+    assert call(m, "X2Y") == 17
+    cpu.ram[4:6] = second
+    assert call(m, "X21C") == 17
+    assert call(m, "Y2X") == 17
+    assert cpu.ram[4:6] == first and cpu.ram[0x1C:0x1E] == second
+    cpu.ram[0x0C:0x0E] = second
+    assert call(m, "EXX0C") == 19
+    assert cpu.ram[4:6] == second and cpu.ram[0x0C:0x0E] == first
+    assert (cpu.p, cpu.q) == (6, 0x0E)
+
+
 def test_number_format(m):
     """数はBASICの変数と同じ形(指数3桁の10の補数、符号、仮数12桁)。12桁より下は切り捨てる"""
     ram = m.cpu.ram
@@ -489,6 +520,7 @@ def test_register_routines_with_j_same_as_rom(name):
 
 
 DUMP = os.path.join(os.path.dirname(__file__), "..", "programs", "pcint.hex")
+SAMPLES = os.path.join(os.path.dirname(__file__), "samples")
 
 
 @pytest.mark.skipif(not os.path.exists(DUMP), reason="PC-インタープリタのダンプがない")
@@ -505,7 +537,8 @@ def test_pc_interpreter_without_rom():
         ("pcint", "CALL &C300\n", ["PC-INTERPRETER", ">"]),
         ("mogura", "RUN 900\n", ["GAME OVER", "SCORE=0", ">"]),
     ):
-        prog = programs.load_program(os.path.join(os.path.dirname(DUMP), f"{name}.bas"))
+        folder = SAMPLES if name == "pcint" else os.path.dirname(DUMP)
+        prog = programs.load_program(os.path.join(folder, f"{name}.bas"))
         m = basic_machine("1251")
         for addr, data in prog.blocks:
             m.mem[addr : addr + len(data)] = data
@@ -520,6 +553,42 @@ def test_pc_interpreter_without_rom():
             at = shown.find(w, at)
             assert at >= 0, (name, w, shown)
         assert m.basic is not None and m.basic.notice is None
+
+
+@pytest.mark.parametrize(
+    ("model", "name", "end"),
+    [("1251", "fly", "SCORE"), ("1255", "fly", "SCORE"), ("1251", "ufo", "GAME OVER"),
+     ("1245", "jump45", "SCORE"), ("1245", "squash45", "")],
+)  # fmt: skip
+def test_pcint2_games_without_rom(model, name, end):
+    """PC-インタープリタ2の見本が、ROMなしのBASICで動く。何もしなければ終わり、BRKでBASICに戻る"""
+    from helpers import make_app
+
+    from sc61box import programs
+    from sc61box.lcdtext import lcd_text
+
+    prog = programs.find(name, model)
+    assert prog is not None and not prog.errors and prog.runs_on(model)
+    app = make_app(model, norom=True)
+    m = app.m
+    app.open_program(prog, run=True)
+    while app.typer.busy:
+        app.frame()
+    seen = set()
+    for _ in range(30 * 16):
+        app.frame()
+        seen.add(bytes(m.columns()))
+    assert len(seen) > 30  # 画面が動いた
+    assert end in lcd_text(m), lcd_text(m)
+    assert m.basic is not None and m.basic.notice is None and m.basic.stalled is None
+    m.brk = True
+    for _ in range(15):
+        app.frame()
+    m.brk = False
+    for _ in range(15):
+        app.frame()
+    assert "BREAK IN" in lcd_text(m)
+    app.close()
 
 
 @pytest.mark.skipif(not os.path.exists(DUMP), reason="PC-インタープリタのダンプがない")
@@ -804,3 +873,20 @@ def test_keywait_state_saved_and_restored():
     del state["waits"]
     m.restore(state)
     assert norom.save_wait(m) is None
+
+
+@pytest.mark.parametrize(
+    ("held", "code", "cycles"),
+    [
+        ("A", 0x51, 860), (".", 0x4A, 974), ("QA", 0x51, 860), ("QAZ", 0x6A, 841),
+        ("AB", 0x04, 874), ("-+", 0x04, 1007), ("ALN", 0x04, 907), ("", 0xFF, 731),
+    ],
+)  # fmt: skip
+def test_keyscan_with_several_keys(held, code, cycles):
+    """KEYSCANは、同じ走査の線のキーならビットの大きいほうを返し、線が分かれれば04hを返す"""
+    m = new_machine("1251", rom=False)
+    m.held.update(held)
+    c0 = m.cpu.cycles
+    call(m, "KEYSCAN", 4000)
+    assert m.cpu.ram[2] == code and m.cpu.c == int(held != "")
+    assert m.cpu.cycles - c0 == cycles

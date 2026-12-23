@@ -1,6 +1,7 @@
 # title: PC-インタープリタ(見本)
 # norom: basic
 # model: 1251,1245
+# hex: ../../programs/pcint.hex
 # run: CALL &C300
 # PC-インタープリタの文法で書いたBASICの行。CALL &C300で実行する。
 # 数はすべて16進法2桁。FOR nは本体をn+1回まわす。

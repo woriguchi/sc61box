@@ -38,7 +38,7 @@ from weakref import WeakKeyDictionary
 
 from .basictext import CHARS
 from .charset import ASCII, CODES, FROM_ASCII, glyph
-from .machine import TICK_2MS
+from .machine import KEYS, TICK_2MS
 from .number import (
     angle_turn,
     arc_value,
@@ -171,7 +171,7 @@ DEF_KEYS = {
     "T": (0x64, 0x44), "U": (0x65, 0x44), "V": (0xD6, 0x44), "W": (0x67, 0x44),
     "X": (0xD8, 0x44), "Y": (0x69, 0x44), "Z": (0xDA, 0x44), "SPC": (0xD1, 0x11),
 }  # fmt: skip
-MANY_KEYS = 0x04  # 2つ以上のキーを一緒に押したとき、キーを待つルーチンがAとBに返す値(観察)
+MANY_KEYS = 0x04  # 2つ以上のキーを一緒に押したとき、キーを読むルーチンが返す値(観察)
 
 FX, FY = 0x20, 0x28  # 演算X・演算Y(内部RAM)
 ERRNO = 0x14  # エラーの番号(内部RAM)
@@ -338,17 +338,23 @@ def _str(m) -> None:
 
 def _keyscan(m) -> None:
     """1F44: キーを1回読む。押されていればCとZを1、Aに本体の文字コード、Bに44h。なければ
-    CとZを0、AをFFh、Bを00h。BRKを押していれば、CとZを1、Aを07hにし、Bは変えない(観察)"""
+    CとZを0、AをFFh、Bを00h。BRKを押していれば、CとZを1、Aを07hにし、Bは変えない。
+    いくつも押していれば、同じ走査の線のキーだけならビットの大きいキーのコード、2本以上の線に
+    分かれていればAは04h。時間は、最初の線で見つけたキーのビットが小さいほど、
+    線が多いほど長い(観察)"""
     cpu = m.cpu
     if m.brk:
         cpu.ram[2] = BRK_CODE
         cpu.c = cpu.z = 1
         return
-    codes = sorted(KEY_CODES[k] for k in m.held if k in KEY_CODES)
-    if codes:
-        cpu.ram[2], cpu.ram[3] = codes[0], 0x44
+    held = [k for k in m.held if k in KEY_CODES]
+    if held:
+        lines = {KEYS[k][:2] for k in held}
+        first = min(lines)  # 線はA0〜A6、B0〜B2の順に見つかる
+        key = max((k for k in held if KEYS[k][:2] == first), key=lambda k: KEYS[k][2])
+        cpu.ram[2], cpu.ram[3] = MANY_KEYS if len(lines) > 1 else KEY_CODES[key], 0x44
         cpu.c = cpu.z = 1
-        m.pass_time(129)  # 押していれば、押していないときより長い(観察)
+        m.pass_time(110 + 33 * (len(lines) - 1) + 19 * (8 - KEYS[key][2].bit_length()))
     else:
         cpu.ram[2], cpu.ram[3] = 0xFF, 0x00
         cpu.c = cpu.z = 0
@@ -517,15 +523,25 @@ def _ba_to_y(minus: bool, ba: int | None = None):
     return run
 
 
-def _x_from_1c(m) -> None:
-    """1899: 内部RAMの1Ch番地からのJ+1バイトを、04h番地(X)からに1バイトずつ写す。Pは5+J、
-    Qは1Dh+J(観察)"""
-    cpu = m.cpu
-    j = cpu.ram[1]
-    for k in range(j + 1):
-        cpu.ram[4 + k & 0x7F] = cpu.ram[0x1C + k & 0x7F]
-    cpu.p, cpu.q = 5 + j & 0x7F, 0x1D + j & 0x7F
-    m.pass_time(2 * j)
+def _transfer(src: int, dest: int | None, *, swap: bool = False):
+    """内部RAMのJ+1バイトを前から転送する。X2Pだけは呼び出し側がPを指定する。"""
+
+    def run(m) -> None:
+        cpu = m.cpu
+        ram = cpu.ram
+        j = ram[1]
+        p, q = cpu.p if dest is None else dest, src
+        # 重なるときは直前に書いた値も読む。転送中にJが変わっても長さは変えない。
+        for _ in range(j + 1):
+            if swap:
+                ram[p], ram[q] = ram[q], ram[p]
+            else:
+                ram[p] = ram[q]
+            p, q = (p + 1) & 0x7F, (q + 1) & 0x7F
+        cpu.p, cpu.q = p, q
+        m.pass_time((3 if swap else 2) * j)
+
+    return run
 
 
 def _push_x(m) -> None:
@@ -572,27 +588,6 @@ def _ba_to_x_minus(b: int | None = None, a: int | None = None):
         m.pass_time(2 * j)
 
     return run
-
-
-def _ba_to_x(m) -> None:
-    """11E9: 02h番地(A)からのJ+1バイトを04h番地(X)からに1バイトずつ写す。Pは5+J、Qは3+J(観察)"""
-    cpu = m.cpu
-    j = cpu.ram[1]
-    for k in range(j + 1):
-        cpu.ram[4 + k & 0x7F] = cpu.ram[2 + k & 0x7F]
-    cpu.p, cpu.q = 5 + j & 0x7F, 3 + j & 0x7F
-    m.pass_time(2 * j)
-
-
-def _swap_x_1c(m) -> None:
-    """1ACF: 04h番地(X)からと1Ch番地からのJ+1バイトを入れ替える。Pは5+J、Qは1Dh+J(観察)"""
-    cpu = m.cpu
-    j = cpu.ram[1]
-    for k in range(j + 1):
-        x, y = 4 + k & 0x7F, 0x1C + k & 0x7F
-        cpu.ram[x], cpu.ram[y] = cpu.ram[y], cpu.ram[x]
-    cpu.p, cpu.q = 5 + j & 0x7F, 0x1D + j & 0x7F
-    m.pass_time(3 * j)
 
 
 def _copy_b(m) -> None:
@@ -885,7 +880,12 @@ ROUTINES: dict[str, tuple[Callable[..., bool | None], int]] = {
     "BA2Y": (_ba_to_y(False), 22),
     "BA2YM": (_ba_to_y(True), 39),
     "TEXTBUF": (_ba_to_y(True, 0xC7B0), 58),
-    "X1C": (_x_from_1c, 15),
+    "X1C": (_transfer(0x1C, 4), 15),
+    "Y2X": (_transfer(6, 4), 15),
+    "X2Y": (_transfer(4, 6), 15),
+    "X2P": (_transfer(4, None), 13),
+    "EXX0C": (_transfer(0x0C, 4, swap=True), 16),
+    "X21C": (_transfer(4, 0x1C), 15),
     "KEYWAIT0": (_keywait_shown, 2600),
     "SWAPC": (_swap_port, 13),
     "BA2XM": (_ba_to_x_minus(), 32),
@@ -894,8 +894,8 @@ ROUTINES: dict[str, tuple[Callable[..., bool | None], int]] = {
     "Y2DP": (_y_to_dp, 24),
     "SAVEX": (_save_x, 32),
     "LOADX": (_load_x, 40),
-    "BA2X": (_ba_to_x, 15),
-    "EXX1C": (_swap_x_1c, 16),
+    "BA2X": (_transfer(2, 4), 15),
+    "EXX1C": (_transfer(0x1C, 4, swap=True), 16),
     "TEXTXM": (_ba_to_x_minus(0xC7), 47),
     "TEXTX": (_ba_to_x_minus(0xC7, 0xB0), 51),
     "COPYB": (_copy_b, 1),
@@ -924,8 +924,18 @@ CHECK: dict[str, CheckSpec] = {
     name: (_as_is, (), 0.0)
     for name in ("DISPON", "DISPOFF", "BA2XM", "LCDXM", "EXBAY", "Y2DP", "SAVEX", "LOADX", "SWAPC",
                  "BA2X", "EXX1C", "TEXTXM", "TEXTX", "NOISE", "BA2Y", "BA2YM", "TEXTBUF",
-                 "PRGTOP", "X1C")
+                 "PRGTOP", "X1C", "Y2X", "X2Y", "EXX0C", "X21C")
 }  # fmt: skip
+
+
+def _x_to_p_inputs(case, rnd) -> None:
+    """X2Pの書き先が戻り番地(5Ah・5Bh)にかからないようにする。"""
+    case.p = rnd.randrange(0x5A - case.ram[1])
+
+
+def _scan_inputs(case, rnd) -> None:
+    """KEYSCAN: 0〜3個のキーを押しておく"""
+    case.held = set(rnd.sample(sorted(KEY_CODES.keys() & KEYS.keys()), rnd.randrange(4)))
 
 
 def _copy_inputs(case, rnd) -> None:
@@ -960,7 +970,10 @@ def _print_inputs(case, rnd) -> None:
         case.mem[at] = bytes(ram[0x20:0x28])
 
 
+CHECK["X2P"] = (_x_to_p_inputs, (), 0.0)
 CHECK["COPYB"] = (_copy_inputs, (), 0.0)
+# KEYSCANは、作業に使うXとK〜M、P・Q・DP、キーを読むポートをまねていない
+CHECK["KEYSCAN"] = (_scan_inputs, (4, 5, 8, 9, 0x0A, "p", "q", "dp", "pa", "pb"), 0.0)
 # SHOWRAMは、A・X・Y・08h・0Bh番地、P・Q・DPとC6E9h番地をまねていない
 CHECK["SHOWRAM"] = (_text_inputs, (2, 4, 5, 6, 7, 8, 9, 0x0B, "p", "q", "dp", 0xC6E9), 0.01)
 # PRINTBUFは、C7B0h番地からの字と液晶だけをまねる(作業に使うRAMとレジスタはまねていない)

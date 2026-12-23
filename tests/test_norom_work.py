@@ -1,5 +1,6 @@
 """ROMなしのBASICが、計算に使うRAM(作業領域)をROMのある本体と同じ形で使うか"""
 
+import os
 from decimal import Decimal
 
 import helpers
@@ -531,14 +532,15 @@ def test_machine_freed_while_replaying(monkeypatch):
 
 
 def test_dodge_sample(monkeypatch):
-    """見本dodge.bas: キーを押さなければ、岩に当たって「SCORE 5.」になる(ROMのある本体と同じ)"""
+    """samples/dodge.bas: キーを押さなければ、岩に当たって「SCORE 5.」になる(ROMのある本体と同じ)"""
     from basic_diff import lcd
 
     from sc61box import programs
 
     monkeypatch.setattr(helpers, "MODEL", "1251")
-    prog = programs.find("dodge", "1251")
-    assert prog is not None and not prog.errors
+    path = os.path.join(os.path.dirname(__file__), "samples", "dodge.bas")
+    prog = programs.load_program(path)
+    assert not prog.errors
     m = basic_machine("1251")
     t = Typer(m)
     t.add_mode("PRO")

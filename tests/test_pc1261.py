@@ -3,6 +3,7 @@
 import os
 
 import pygame
+import pytest
 from helpers import boot as _boot
 from helpers import finish, lines, make_app, typ
 
@@ -10,6 +11,8 @@ from sc61box import basictext, display, keytype, programs
 from sc61box.app import Typer
 from sc61box.lcdtext import lcd_text
 from sc61box.machine import CLOCK, PC1251
+
+LC3 = os.path.join(os.path.dirname(__file__), "private", "pc1261", "lc3.hex")  # 配布しない
 
 
 def boot(model="1261"):
@@ -150,8 +153,8 @@ def test_programs_for_1261_family():
     hello = [p for p in items if p.title.startswith("2行の表示")]
     assert hello and all(p.runs_on(x) for p in hello for x in ("1260", "1261", "1262"))
     assert not hello[0].runs_on("1251")
-    pcint = [p for p in items if p.title.startswith("PC-インタープリタ")]
-    assert pcint and not any(p.runs_on("1261") for p in pcint)
+    mogura = [p for p in items if p.name == "mogura"]
+    assert mogura and not any(p.runs_on("1261") for p in mogura)
 
 
 def test_tape_round_trip(tmp_path):
@@ -230,11 +233,12 @@ def test_bouncing_ball_uses_both_lines():
     assert lines(m)[1].strip() == "2."
 
 
+@pytest.mark.skipif(not os.path.exists(LC3), reason="コンパイラLC-3のファイルがない")
 def test_lc3_compiler_sample():
     """コンパイラLC-3の見本のブロック崩しを、コンパイルして動かす。ブロックとパドル
     (液晶RAMのミラーの27xxに書かれる)が出て、2でパドルが下がり、打ち返さなければGAME OVERになる"""
-    prog = programs.find("lc3-block", "1261")
-    assert prog is not None
+    prog = programs.load_program(os.path.join(os.path.dirname(LC3), "lc3-block.bas"))
+    prog.model = "1261"
     assert prog.setup == "EQU#43" and prog.mode == "PRO"
     assert prog.run_command == "CALL &4000\nCALL &4900"
     assert prog.blocks[0][0] == 0x4000 and prog.size == 2306

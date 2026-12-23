@@ -92,7 +92,7 @@ def test_shortcuts_and_popup():
     assert app.popup is None and app.menu is not None  # プログラムの一覧が開く
     app.frame()
     titles = [p.title for p in app.menu.items]
-    assert "文字のアニメーション(WAITの例)" in titles
+    assert "もぐらたたき(PC-インタープリタ)" in titles
     # 見えている行のうち、選んでいない、この機種で動くもの(プログラムのフォルダの中身で並びが変わる)
     items = app.menu.items
     i, rect = next(
@@ -136,10 +136,13 @@ def test_menu_scrolls():
     app.close()
 
 
-def test_run_list_keys():
+def test_run_list_keys(tmp_path, monkeypatch):
     """一覧はEnterで読み込んで実行し、Shift+Enterでは読み込むだけ。Rで読み直せる"""
     from sc61box import basictext
 
+    src = "10 WAIT 8:FOR I=1 TO 99:PRINT I:NEXT I\n"
+    (tmp_path / "count.bas").write_text(src, encoding="utf-8")
+    monkeypatch.setenv("SC61BOX_PROGRAMS", str(tmp_path))
     app = make_app()
     ev = pygame.event.Event
 
@@ -150,7 +153,7 @@ def test_run_list_keys():
     key(pygame.K_r)
     assert app.menu is not None
     app.frame()
-    app.menu.sel = next(i for i, p in enumerate(app.menu.items) if p.name == "primes")
+    app.menu.sel = next(i for i, p in enumerate(app.menu.items) if p.name == "count")
     key(pygame.K_RETURN)
     assert app.menu is None
     while app.typer.busy:
@@ -159,12 +162,12 @@ def test_run_list_keys():
     for _ in range(120):
         app.frame()
         shown.add(lcd_text(app.m).strip())
-    assert any(t[:1].isdigit() for t in shown), shown  # 素数を出している
+    assert any(t[:1].isdigit() for t in shown), shown  # 数を出している
     # Shift+Enterは読み込むだけ(プログラムは入るが、動かさない)
     app.typer.add_text("NEW\n")
     settle(app)
     app.open_menu()
-    app.menu.sel = next(i for i, p in enumerate(app.menu.items) if p.name == "primes")
+    app.menu.sel = next(i for i, p in enumerate(app.menu.items) if p.name == "count")
     key(pygame.K_RETURN, pygame.KMOD_SHIFT)
     settle(app)
     shown = set()
@@ -209,7 +212,7 @@ def test_samples_load():
 
     here = os.path.join(os.path.dirname(__file__), "..", "programs")
     items = programs.scan([here])
-    assert {p.name for p in items} >= {"anime", "primes", "mogura"}
+    assert {p.name for p in items} >= {"break", "ball", "mogura"}
     app = make_app()
     for prog in items:
         assert not prog.errors, prog.errors
@@ -254,13 +257,13 @@ def test_mogura_on_pc_interpreter():
 
 
 def test_display_stays_on_while_computing():
-    """見本noise.bas: CALLで表示をオンにすると、計算中も表示が消えず、棒が伸びる"""
+    """samples/noise.bas: CALLで表示をオンにすると、計算中も表示が消えず、棒が伸びる"""
     from sc61box import programs
 
     app = make_app()
     m = app.m
-    prog = programs.find("noise")
-    assert prog is not None
+    path = os.path.join(os.path.dirname(__file__), "samples", "noise.bas")
+    prog = programs.load_program(path)
     app.open_program(prog, run=True)
     while app.typer.busy:
         app.frame()
@@ -488,7 +491,7 @@ def test_helper_dumps_hidden(tmp_path):
     assert game.kinds == "BASIC+HEX" and game.size == 3
     here = os.path.join(os.path.dirname(__file__), "..", "programs")
     names = {p.name for p in programs.scan([here])}
-    assert {"pcint", "mogura"} <= names  # BASICと組のダンプは、ほかから使われていても出る
+    assert {"ball", "mogura"} <= names  # BASICと組のダンプは、ほかから使われていても出る
 
 
 def test_yasm_dump():
@@ -589,47 +592,6 @@ def test_ball_runs():
         for _ in range(10):
             app.frame()
         assert not org <= m.cpu.pc < org + 0x100, (model, hex(m.cpu.pc))  # マシン語から戻った
-        app.close()
-
-
-def test_scroll_runs():
-    """文字を流すマシン語は、液晶の全幅を1コマで1列ずつずらしてコピーし、BRKでBASICへ戻る"""
-    from sc61box import programs
-
-    for model, org in (("1251", 0xC000), ("1245", 0xC100)):
-        rows = _hex_rows(_hex_path(model, "scroll.hex"))
-        waitf = next(a for a, note in rows if note.startswith("WAIT FA"))  # コピーし終えて待つ所
-        after = next(a for a, note in rows if a > waitf and note.startswith("TEST 08"))
-        app = make_app(model)
-        m = app.m
-        prog = programs.find("scroll", model)
-        assert prog is not None
-        app.open_program(prog, run=True)
-        while app.typer.busy:
-            app.frame()
-        for _ in range(10):
-            app.frame()
-        seen = []
-        for _ in range(30):  # 1コマずつ、コピーし終えたところで液晶を見る
-            for _ in range(100000):
-                if m.cpu.pc == waitf:
-                    break
-                m.cpu.step()
-            seen.append(tuple(m.columns()))
-            while m.cpu.pc != after:
-                m.cpu.step()
-        assert len(seen[-1]) == (120 if model == "1251" else 80), model
-        assert any(seen[-1][60:]), model  # 右半分にもコピーする
-        for a, b in zip(seen, seen[1:], strict=False):
-            assert b[:-1] == a[1:], model  # 1列ずつ左へずれる
-        assert len(set(seen)) > 20, model
-        m.brk = True
-        for _ in range(10):
-            app.frame()
-        m.brk = False
-        for _ in range(10):
-            app.frame()
-        assert not org <= m.cpu.pc < org + 0x200, (model, hex(m.cpu.pc))  # マシン語から戻った
         app.close()
 
 

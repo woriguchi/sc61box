@@ -264,8 +264,8 @@ def test_pc1250_and_pc1255():
     names = {
         model: {p.name for p in programs.for_model(items, model)} for model in ("1250", "1255")
     }
-    assert {"break", "scroll", "ball", "pcint"} <= names["1255"]
-    assert "pcint" in names["1250"]
+    assert {"break", "ball", "mogura", "fly"} <= names["1255"]
+    assert "mogura" in names["1250"]
     assert "break" not in names["1250"]  # C000からの見本はBASICにかかる
     # 絵はPC-1251のものを使い、型番を刷り替えた本体の絵だけが機種ごとにある
     from sc61box import display
