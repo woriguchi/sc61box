@@ -883,6 +883,52 @@ if __name__ == "__main__":
     print("ok")
 
 
+def test_arrows_of_program():
+    """# arrows: 8246 のあるプログラムを読み込むと矢印キーが数字キーになり、ないプログラムを
+    読み込むと前の設定に戻る。自分で切り替えたあとは戻さない"""
+    from sc61box import programs
+
+    app = make_app()
+    game = programs.Program("game", basic="10 END", arrows=True)
+    plain = programs.Program("plain", basic="10 END")
+    for before in (False, True):
+        app.numpad_arrows = before
+        app.open_program(game)
+        app.open_program(game)
+        assert app.numpad_arrows
+        app.open_program(plain)
+        assert app.numpad_arrows is before
+    app.numpad_arrows = False
+    app.open_program(game)
+    app.undo_loading()
+    assert not app.numpad_arrows
+    app.open_program(game)
+    app.toggle_arrows()
+    app.open_program(plain)
+    assert not app.numpad_arrows
+    app.open_program(game)
+    app._set_prog_info(None)
+    assert not app.numpad_arrows
+
+
+def test_arrows_directive(tmp_path):
+    """# arrows: は8246だけを受けつけ、書き出しと状態の保存でも残る"""
+    from sc61box import programs
+
+    for value, want in (("8246", True), ("", False), ("wasd", False)):
+        path = tmp_path / "game.bas"
+        path.write_text(f"# arrows: {value}\n10 END\n", encoding="utf-8")
+        prog = programs.load_program(str(path))
+        assert prog.arrows is want and not prog.errors
+        assert ("# arrows: 8246" in programs.header_lines(prog)) is want
+        saved = programs.to_state(prog)
+        back = programs.from_state(saved)
+        assert back is not None and back.arrows is want
+        del saved["arrows"]
+        back = programs.from_state(saved)
+        assert back is not None and not back.arrows
+
+
 def test_arrows_as_numpad():
     """⌘K(Ctrl+K)で矢印キーが数字キーの8・2・4・6になり、もう一度で戻る"""
     app = make_app()

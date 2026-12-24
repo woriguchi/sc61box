@@ -2,8 +2,9 @@
 # norom: basic
 # hex: pcint2.hex
 # pad: dpup=8 dpdown=2 a=. start=ENTER back=BRK
+# arrows: 8246
 # run: RUN 900
-# help: 8・2で上下、.で撃つ(同時に押せる)。UFOに3回逃げられると終わり。右は残りの数と得点
+# help: ↑・↓(8・2)で上下、.で撃つ(同時に押せる)。UFOに3回逃げられると終わり。右は残りの数と得点
 1 CLEAR:I)=01,02,04,08,10:P=04:L=03:GOSUB 40
 2 GOSUB 10:GOSUB 20:GOSUB 30:IF L>00 THEN GOTO 02
 3 CALL 04:PRINT "GAME OVER":STOP:GOTO 01

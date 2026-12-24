@@ -53,6 +53,7 @@ Lines starting with `#` are comments, and can carry these settings.
 | `# norom: note` | note shown when the program is loaded without a ROM. `# norom: off` keeps the program out of the list without a ROM, and `# norom: basic` lists it only when the ROM-less BASIC is running |
 | `# data: ranges` | ranges that are data, not code, e.g. `# data: C100-C17F, C200-C20F` (end address included). The workbench disassembly shows them as `DB` rows; ranges you mark as data in the workbench are written here when you export a `.hex` |
 | `# model: models` | models it runs on (see [Where to put programs](#where-to-put-programs)) |
+| `# arrows: 8246` | makes the arrow keys of the PC press 8, 2, 4 and 6 while the program is loaded. Loading a program without it restores the previous setting |
 | `# ram: range` | extends RAM above the model's RAM to the end of the range, e.g. `# ram: 6800-7FFF` on a PC-1261 (for programs that use RAM the real machine does not have; the range must not overlap ROM or LCD RAM). Loading the program extends RAM, and the extension is saved with the RAM on exit; loading a program without `# ram:` restores the model's RAM |
 | `# card: size` | RAM card the program needs on a PC-1350 (8 or 16 KB). With a smaller card, the program is not loaded and you are told to start with `--card` |
 | `# pad: mapping` | gamepad mapping (see [Gamepad](#gamepad)), as pairs of gamepad input and pocket computer key separated by spaces: `# pad: dpup=8 dpdown=2 dpleft=4 dpright=6 a=SPC` |
@@ -113,7 +114,7 @@ Below the calculator is a bar. The buttons "Programs", "Machine" and "View & Inp
 
 In the program list, type `/` and part of a name to show only the programs that match.
 
-On a PC without a numeric keypad, games that use 8, 2, 4 and 6 (up, down, left and right around 5) are easier with Cmd+K (Ctrl+K on Windows, or F7): the arrow keys then press those number keys. Press it again to switch back, or start with `--numpad`.
+On a PC without a numeric keypad, games that use 8, 2, 4 and 6 (up, down, left and right around 5) are easier with Cmd+K (Ctrl+K on Windows, or F7): the arrow keys then press those number keys. Press it again to switch back, or start with `--numpad`. Programs with a `# arrows: 8246` line switch to this mode when they are loaded.
 
 "LCD only" in the "View & Input" menu hides the calculator picture and shows just the LCD across the window. The window can then be resized, so maximizing it fills the screen with the LCD. Type on your keyboard or use a gamepad. To go back, press the "Calculator" button in the bar. Start with `--lcd` to begin in this mode.
 

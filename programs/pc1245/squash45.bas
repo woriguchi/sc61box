@@ -2,8 +2,9 @@
 # norom: basic
 # hex: pcint2.hex
 # pad: dpup=8 dpdown=2 start=ENTER back=BRK
+# arrows: 8246
 # run: RUN 900
-# help: 8・2でラケットを上下。壁から返る玉を打つ。まん中は打ち返した数で、玉が上を通っても消えない
+# help: ↑・↓(8・2)でラケットを上下。壁から返る玉を打つ。まん中は打ち返した数で、玉が上を通っても消えない
 1 CLEAR:COS:I)=01,02,04,08,10,20,40,20,10,08,04,02
 2 P=04:U=04:D=02:DEG 42,7F:GOSUB 20
 3 "RACKET

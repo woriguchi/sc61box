@@ -550,6 +550,8 @@ class App:
             self.lcd_cols.setdefault(a, []).append(i)
         self.turbo: float = 1  # 速さの倍率(SPEEDSのどれか)
         self.numpad_arrows = args.numpad
+        # いまの設定が、読み込んだプログラムの# arrows: によるものなら、その前の設定
+        self.arrows_before: bool | None = None
         self.dragging_switch = False
         self.mouse_key: str | None = None
         self.brk_by: set[str] = set()  # BRKキーを押している入力元(EscキーとマウスでBRK)
@@ -1520,6 +1522,7 @@ class App:
         b.calls = workbench.basic_calls(f"{prog.basic}\n{prog.run}")
         self.pad_prog, self.pad_note = prog, ""
         self.set_pad_map(self.pad_map_for(prog))
+        self.use_arrows(prog)
         self.last_prog = prog
         self.loading, self.load_help = prog.title, prog.norom
         done = tr("app.loaded_bytes_start_address",
@@ -1625,8 +1628,18 @@ class App:
         self.turbo = self.SPEEDS[min(max(i, 0), len(self.SPEEDS) - 1)]
         self.say(tr("app.speed", speed=speed_label(self.turbo)), 1.5)
 
+    def use_arrows(self, prog: programs.Program | None) -> None:
+        """プログラムに# arrows: 8246 があれば矢印キーを数字キーにし、なければその前の設定に戻す"""
+        if prog is not None and prog.arrows:
+            if self.arrows_before is None:
+                self.arrows_before = self.numpad_arrows
+            self.numpad_arrows = True
+        elif self.arrows_before is not None:
+            self.numpad_arrows, self.arrows_before = self.arrows_before, None
+
     def toggle_arrows(self) -> None:
         self.numpad_arrows = not self.numpad_arrows
+        self.arrows_before = None  # 自分で切り替えたら、次のプログラムでも元に戻さない
         if self.numpad_arrows:
             self.say(tr("app.arrow_keys_number_keys"), 2.5)
         else:
@@ -2188,6 +2201,7 @@ class App:
         self.last_prog, self.loading, self.load_help, self.pad_prog, pad_map, dirty = self.undo_prog
         self.set_pad_map(pad_map)
         self.pad_dirty = dirty
+        self.use_arrows(self.pad_prog)
         done = tr("app.back_before_loading", title=title)
         self.bench.restore(self.undo_bench, done)
         self.undo_state = None
@@ -2480,6 +2494,8 @@ class App:
         if not keep or own is not None:
             self.pad_prog = prog
             self.set_pad_map(own if own is not None else self.pad_map_for(prog))
+        if not keep or prog.arrows:
+            self.use_arrows(prog)
         if self.is1350 and not m.power:
             self.set_mode("ON")
         elif not m.power:
@@ -2923,6 +2939,7 @@ class App:
         pad_map, dirty = self._saved_pad_map(pad, self.pad_prog)
         self.set_pad_map(pad_map)
         self.pad_dirty = dirty
+        self.use_arrows(self.pad_prog)
 
     def _saved_pad_map(self, saved, prog: programs.Program | None) -> tuple[gamepad.PadMap, bool]:
         """状態に書いた割り当てと、保存していない変更があったか。なければ(前の版の状態)、

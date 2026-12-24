@@ -47,6 +47,8 @@
                           ほかの機種では一覧に出ず、開いても読み込まない
     # pad: dpup=8 a=SPC   ゲームパッドの割り当て(入力の名前=本体のキーの名前。gamepad.py)。
                           読み込むと、この割り当てになる
+    # arrows: 8246        読み込むと、パソコンの矢印キーを数字キーの8・2・4・6にする。
+                          # arrows: のないプログラムを読み込むと元に戻る
     # ram: 6800-7FFF      機種のRAMの終わりより上もRAMにする(終わりの番地まで広げる。ROMや
                           液晶RAMにかかる範囲は書けない)。読み込むと広がり、# ram: のない
                           プログラムを読み込むと機種のRAMに戻る
@@ -154,6 +156,7 @@ class Program:
     model: str = ""  # # model: の値。空ならどの機種でも
     # # pad: の値(ゲームパッドの割り当て)。行がなければNone、値のない行は何も割り当てない
     pad: str | None = None
+    arrows: bool = False  # # arrows: 8246 があるか(矢印キーを数字キーの8・2・4・6にする)
     links: list[str] = field(
         default_factory=list
     )  # 「after: code.hex」など、ダンプの指示(書き出し用)
@@ -271,7 +274,7 @@ def _directive(line: str) -> tuple[str, str] | None:
     key = key.strip().lower()
     if key in (
         "title", "run", "hex", "bin", "after", "model", "mode", "setup", "help", "norom", "data",
-        "pad", "ram", "card",
+        "pad", "arrows", "ram", "card",
     ):  # fmt: skip
         return key, val.strip()
     return None
@@ -490,6 +493,8 @@ def _read_into(prog: Program, path: str) -> None:
                 _set_card(prog, d[1], os.path.basename(path))
             elif d and d[0] == "pad":  # いくつもの行に分けて書ける
                 prog.pad = d[1] if prog.pad is None else f"{prog.pad} {d[1]}".strip()
+            elif d and d[0] == "arrows":
+                prog.arrows = prog.arrows or d[1] == "8246"
             elif d and d[0] == "norom" and d[1].lower() in NOROM_USES:
                 prog.norom_use = d[1].lower()  # .basと.hexの両方に書いてあっても1つ
             elif d and d[0] in ("run", "setup", "help", "norom") and d[1]:
@@ -535,13 +540,14 @@ def to_state(prog: Program) -> dict:
     out: dict = {k: getattr(prog, k) for k in (*STATE_TEXT, *STATE_LISTS, "pad")}
     out["ram"] = list(prog.ram) if prog.ram else None
     out["card"] = prog.card
+    out["arrows"] = prog.arrows
     out["data"] = [[lo, hi] for lo, hi in prog.data]
     return out
 
 
 def from_state(saved: object) -> Program | None:
     """to_stateで書いたプログラムの情報を読む。おかしければNone。前の版の状態にない項目
-    (norom、norom_use、pad、ram、card、data)は、ないものとする"""
+    (norom、norom_use、pad、arrows、ram、card、data)は、ないものとする"""
     if not isinstance(saved, dict):
         return None
     text = {k: saved.get(k, "") for k in STATE_TEXT}
@@ -574,7 +580,8 @@ def from_state(saved: object) -> Program | None:
         return None
     fields: dict[str, Any] = {**text, **lists}  # 型は上で確かめた
     return Program(
-        **fields, pad=pad, ram=(ram[0], ram[1]) if ram else None, card=card,
+        **fields, pad=pad, arrows=saved.get("arrows") is True,
+        ram=(ram[0], ram[1]) if ram else None, card=card,
         data=[(d[0], d[1]) for d in data],
     )  # fmt: skip
 
@@ -594,6 +601,8 @@ def header_lines(prog: Program) -> list[str]:
         head.append(f"# mode: {prog.mode}")
     if prog.pad is not None:
         head.append(f"# pad: {prog.pad}".rstrip())
+    if prog.arrows:
+        head.append("# arrows: 8246")
     if prog.ram is not None:
         head.append(f"# ram: {prog.ram[0]:04X}-{prog.ram[1] - 1:04X}")
     if prog.card:

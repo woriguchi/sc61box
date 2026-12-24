@@ -2,8 +2,9 @@
 # norom: basic
 # hex: pcint2.hex
 # pad: dpup=8 a=8 start=ENTER back=BRK
+# arrows: 8246
 # run: RUN 900
-# help: 8(か2・5・.)で跳ぶ。流れてくる箱を跳び越える。終わると出てきた箱の数が出る
+# help: ↑(8)か↓(2)で跳ぶ。流れてくる箱を跳び越える。終わると出てきた箱の数が出る
 1 CLEAR:COS:I=01:I)=08,04,02,01,01,02,04,08,10
 2 P=10:O=10:GRAD 14,02*P,03*P,02*P:FOR 4F:GRAD K,40:K=K+01:NEXT
 3 "JUMP
