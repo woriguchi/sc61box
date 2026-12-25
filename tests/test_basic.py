@@ -243,6 +243,30 @@ def test_store_basic_matches_typing():
     assert basictext.encode_program(keytype.typed_text(long), stored.mem) is None
 
 
+def test_pc1245_with_expanded_ram():
+    """RAMを18KBに増設したPC-1245。PC-1245のROMがプログラムを8000から置く。ROMなしのBASICでも
+    同じで、画面にはPC-1245と区別できる名前を出す"""
+    from basic_diff import basic_machine
+
+    from sc61box import keytype, programs
+
+    m, t = boot("1245x")
+    assert typ(m, t, "MEM\n").strip().rstrip("?") == "17870"
+    norom = basic_machine("1245x")
+    assert typ(norom, Typer(norom), "MEM\n").strip().rstrip("?") == "17870"
+    for machine in (m, norom):
+        t = Typer(machine)
+        assert machine.program_start() == 0x8000
+        lines = "".join(f'{i} "{"X" * 40}\n' for i in range(1, 61)) + "99 PRINT 7\n"
+        typ(machine, t, lines, mode="PRO")
+        assert typ(machine, t, "RUN 99\n", mode="RUN").strip().rstrip("?") == "7"
+    assert keytype.keys_for("(", "1245x") == keytype.keys_for("(", "1245")
+    own = programs.Program("big", title="BIG", model="1245x", basic="10 END")
+    both = programs.Program("small", title="SMALL", model="1245", basic="10 END")
+    assert own.runs_on("1245x") and not own.runs_on("1245") and both.runs_on("1245x")
+    assert "PC-1245(RAM 18KB)" in own.label("1245")
+
+
 def test_pc1250_and_pc1255():
     """PC-1250とPC-1255はPC-1251のROMで動き、RAMの範囲だけが違う。MEMはカタログの値になり、
     PC-1251用の見本は、番地がRAMに収まりBASICにかからなければ一覧に出る"""

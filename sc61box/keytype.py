@@ -45,6 +45,7 @@ SHIFTED_1245 = {**SHIFTED, "(": "1", ")": "2"}
 # PC-1260/1261/1262も括弧は1と2の上で、¥は6の上。Expのキーはなく、指数は英字のEで書く
 SHIFTED_1261 = {k: v for k, v in SHIFTED_1245.items() if k != EXP} | {"¥": "6"}
 MODELS_1261 = ("1260", "1261", "1262")
+MODELS_1245 = ("1245", "1245x")
 
 
 def _kana_table(plain_keys: str, shift_keys: str) -> dict[str, list[list[str]]]:
@@ -96,7 +97,7 @@ def keys_for(text: str, model: str = "1251") -> list[list[str]]:
         return _keys_for_1261(normalize(text).replace(EXP, "E"))
     if model == "1350":
         return _keys_for_1350(normalize(text).replace(EXP, "E"))
-    shifted = SHIFTED_1245 if model == "1245" else SHIFTED
+    shifted = SHIFTED_1245 if model in MODELS_1245 else SHIFTED
     out: list[list[str]] = []
     for ch in normalize(text):
         if ch.isascii():  # πを大文字にするとΠになって打てなくなるので、英字だけ大文字にする
@@ -119,7 +120,7 @@ def typed_text(text: str, model: str = "1251") -> str:
         return typed_text_1261(text)
     if model == "1350":
         return typed_text_1350(text)
-    shifted = SHIFTED_1245 if model == "1245" else SHIFTED
+    shifted = SHIFTED_1245 if model in MODELS_1245 else SHIFTED
     out = []
     for ch in normalize(text):
         if ch.isascii():

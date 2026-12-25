@@ -65,7 +65,7 @@ def font_addr(code: int) -> int:
 
 # この文字の形の表を使う機種(routines.FAMILIESの1251の系統)。PC-1260/1261/1262とPC-1350は
 # 表の番地が違い、ここの番地はRAMの中やROMの番地に当たる
-MODELS = ("1245", "1250", "1251", "1255")
+MODELS = ("1245", "1245x", "1250", "1251", "1255")
 
 
 def used(m) -> bool:
@@ -454,7 +454,7 @@ def _key_result(m, key: str) -> tuple[int, int, int, int]:
     """キーを待つルーチンが返す(A, B, C, Z)。SHIFTの記号がDEFの記号より先(観察)"""
     on = {k for k in SHIFTS if m.read(m.model.symbols[k][0]) & m.model.symbols[k][1]}
     if "SHIFT" in on:
-        table = SHIFT_KEYS_1245 if m.model.name == "1245" else SHIFT_KEYS
+        table = SHIFT_KEYS_1245 if m.model.cells == 16 else SHIFT_KEYS
         if key in table:
             a, b = table[key]
             return a, b, 0, int(key == "ENTER")

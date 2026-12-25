@@ -10,6 +10,7 @@ import pygame
 
 from . import host
 from .i18n import tr
+from .machine import model_title
 
 WHITE = (240, 240, 235)
 GREY = (160, 162, 168)
@@ -362,7 +363,7 @@ class ProgramMenu:
             else:
                 runs = tr(
                     "overlay.models",
-                    models=tr("common.katakana_middle_dot").join(f"PC-{m}" for m in models),
+                    models=tr("common.katakana_middle_dot").join(map(model_title, models)),
                 )
             meta = self._fit(font, f"{name}   {runs}", w - 28)
             box.blit(font.render(meta, True, GREY), (14, y))

@@ -1143,12 +1143,14 @@ MESSAGES: dict[str, dict[str, str | tuple[str, str]]] = {
     },
     "cli.model_1250_1251_1255": {
         "ja": (
-            "機種(1250、1251、1255、1245、1260、1261、1262、1350)。ROMはcpu-機種.romとbas-機種.rom"
-            "(1250と1255は1251の、1260〜1262はどれも1260のROMを使う)"
+            "機種(1250、1251、1255、1245、1245x、1260、1261、1262、1350)。1245xはRAMを18KBに"
+            "増設したPC-1245。ROMはcpu-機種.romとbas-機種.rom(1250と1255は1251の、1245xは1245の、"
+            "1260〜1262はどれも1260のROMを使う)"
         ),
         "en": (
-            "Model (1250, 1251, 1255, 1245, 1260, 1261, 1262, 1350). The ROMs are cpu-MODEL.rom "
-            "and bas-MODEL.rom (1250 and 1255 use the 1251 ROM, 1260 to 1262 the 1260 ROM)"
+            "Model (1250, 1251, 1255, 1245, 1245x, 1260, 1261, 1262, 1350). 1245x is a PC-1245 "
+            "with its RAM expanded to 18 KB. The ROMs are cpu-MODEL.rom and bas-MODEL.rom "
+            "(1250 and 1255 use the 1251 ROM, 1245x the 1245 ROM, 1260 to 1262 the 1260 ROM)"
         ),
     },
     "cli.model_must_one": {
@@ -2164,8 +2166,8 @@ MESSAGES: dict[str, dict[str, str | tuple[str, str]]] = {
         "en": "Not a state file",
     },
     "machine.state_another_model_pc": {
-        "ja": "ほかの機種(PC-{model})の状態です",
-        "en": "This is the state of another model (PC-{model})",
+        "ja": "ほかの機種({model})の状態です",
+        "en": "This is the state of another model ({model})",
     },
     "machine.rom_not_one_used": {
         "ja": "ROMが保存したときと違います",

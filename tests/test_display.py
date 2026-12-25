@@ -8,7 +8,7 @@ import pytest
 
 from sc61box import display
 
-MODELS = ["1251", "1245", "1250", "1255", "1260", "1261", "1262", "1350"]
+MODELS = ["1251", "1245", "1245x", "1250", "1255", "1260", "1261", "1262", "1350"]
 
 
 @pytest.fixture(autouse=True)

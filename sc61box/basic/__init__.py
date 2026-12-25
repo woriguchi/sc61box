@@ -13,7 +13,8 @@ from .password import Password
 from .system import Basic
 
 PC1261_MODELS = ("1260", "1261", "1262")  # PC-1261系の機種
-MODELS = ("1250", "1251", "1255", "1245", *PC1261_MODELS, "1350")  # ROMなしのBASICで動かせる機種
+# ROMなしのBASICで動かせる機種
+MODELS = ("1250", "1251", "1255", "1245", "1245x", *PC1261_MODELS, "1350")
 
 
 def _family(name: str):

@@ -205,6 +205,18 @@ MODELS = {
     ),
 }
 
+# RAMを16KB増設して18KBにしたPC-1245。ROMは起動のときにRAMの頭を下へ探し、プログラムを8000から置く
+# (MEMは17870。BASICが見つけるのは8000まで)
+MODELS["1245x"] = replace(
+    MODELS["1245"],
+    name="1245x",
+    title="PC-1245(RAM 18KB)",
+    ram=(0x8000, 0xC800),
+    prog_start=0x8000,
+    rom="1245",
+    base="1245",
+)
+
 # PC-1260/1261/1262は同じROMで、RAMの大きさだけが違う
 for _name, _lo in (("1260", 0x5800), ("1261", 0x4000), ("1262", 0x4000)):
     MODELS[_name] = Model(
@@ -268,7 +280,13 @@ MODELS["1350"] = Model(
 )
 
 
-# RAMの範囲だけが違う機種(PC-1250・1255、PC-1260・1262)と、そのROMと絵を持つ元の機種
+def model_title(name: object) -> str:
+    """画面に出す機種の名前"""
+    return MODELS[name].title if isinstance(name, str) and name in MODELS else f"PC-{name}"
+
+
+# RAMの範囲だけが違う機種(PC-1250・1255、PC-1260・1262、RAMを増設したPC-1245)と、そのROMと
+# 絵を持つ元の機種
 BASE_MODEL = {name: m.base for name, m in MODELS.items() if m.base}
 
 
@@ -956,7 +974,8 @@ class PC1251(Bus):
         # RAMの終わりは保存したときのものに動かす(# ram: のプログラムを読み込む前に戻すなど)
         top = ram[1] if isinstance(ram, list) and len(ram) == 2 and ram[0] == want[0] else None
         if got != key or type(top) is not int or not self.ram_top_ok(top):
-            raise ValueError(tr("machine.state_another_model_pc", model=state.get("model")))
+            other = model_title(state.get("model"))
+            raise ValueError(tr("machine.state_another_model_pc", model=other))
         rom = state.get("rom")
         if "rom" in state and (
             type(rom) is not str or rom not in {self._rom_digest(), *self.old_digests}

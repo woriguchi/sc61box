@@ -73,4 +73,6 @@ PC1245 = Dialect(
     input_cost=timing.ms(22.0),  # 観察: 「10 INPUT A」のRUNのENTERから?まで約80ms
 )
 
-DIALECTS = {"1250": PC1251, "1251": PC1251, "1255": PC1251, "1245": PC1245}
+DIALECTS = {
+    "1250": PC1251, "1251": PC1251, "1255": PC1251, "1245": PC1245, "1245x": PC1245,
+}  # fmt: skip

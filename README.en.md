@@ -92,6 +92,7 @@ uv run sc61box --state ~/.sc61box/state-1251.json  # start from a state saved wi
 uv run sc61box --lcd           # show only the LCD, without the calculator picture
 uv run sc61box --model 1255    # start as a PC-1255 (1250 also works)
 uv run sc61box --model 1245    # start as a PC-1245
+uv run sc61box --model 1245x   # start as a PC-1245 with its RAM expanded to 18 KB
 uv run sc61box --model 1261    # start as a PC-1261 (1260 and 1262 also work)
 uv run sc61box --model 1350    # start as a PC-1350 (--card 16 inserts a 16 KB RAM card)
 uv run sc61box --model 1350 --overseas  # PC-1350 wired as the export model (lowercase letters instead of kana)

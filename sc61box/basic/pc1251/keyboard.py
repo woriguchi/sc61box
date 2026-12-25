@@ -15,5 +15,5 @@ class Keyboard(keyboard.Keyboard):
 
     def __init__(self, m) -> None:
         super().__init__(m)
-        table = keytype.SHIFTED_1245 if m.model.name == "1245" else keytype.SHIFTED
+        table = keytype.SHIFTED_1245 if m.model.name in keytype.MODELS_1245 else keytype.SHIFTED
         self.shifted = {key: ch for ch, key in table.items()}

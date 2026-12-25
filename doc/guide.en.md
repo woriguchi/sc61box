@@ -227,6 +227,10 @@ The program list, exporting, shortcuts and running programs with DEF work as on 
 - Parentheses are SHIFT+1 and SHIFT+2. Typing `(` or `)` on the PC keyboard is translated into these.
 - RAM is saved to `~/.sc61box/ram-1245.bin` on exit, separately from the PC-1251's `ram.bin`.
 
+### PC-1245 with expanded RAM
+
+`--model 1245x` starts a PC-1245 with its RAM expanded by 16 KB to 18 KB. In the browser version, choose PC-1245(RAM 18KB) from the list of models. RAM is 8000–C7FF, BASIC programs start at 8000, and `MEM` shows 17870. The ROM and everything else are the same as the PC-1245. PC-1245 programs also run on it, except those whose machine code overlaps the BASIC program. RAM is saved to `~/.sc61box/ram-1245x.bin`. Programs written only for this model go in the `pc1245x/` folder or have a `# model: 1245x` line.
+
 Apart from DEG, the positions of the LCD annunciators are estimates.
 
 ## Running as a PC-1261

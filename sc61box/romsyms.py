@@ -133,7 +133,7 @@ ROUTINES_1251: dict[str, int] = {
 # PC-1251系の入口のうち、BASIC ROMが機種や版で違うため、一部の機種にしかないもの
 ONLY_1251: dict[str, tuple[str, ...]] = {
     "PRINTBUF": ("1250", "1251", "1255"),
-    "NOISE": ("1245",),
+    "NOISE": ("1245", "1245x"),
 }
 
 # BASIC ROMの版(7FFF番地)で番地の違う入口の、版ごとの番地(ROMのある本体と比べるときに使う)

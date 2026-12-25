@@ -71,7 +71,7 @@ git reset --hard origin/main
 ## 動かし方
 
 ```sh
-uv run sc61box --model 1261    # 機種を選ぶ(1250、1251、1255、1245、1260、1261、1262、1350)
+uv run sc61box --model 1261    # 機種を選ぶ(1250、1251、1255、1245、1245x、1260、1261、1262、1350。1245xはRAMを18KBに増設したPC-1245)
 uv run sc61box mogura --run    # 見本のプログラムを読み込んで実行する
 uv run sc61box --norom         # ROMを使わずに起動する
 uv run sc61box --norom --no-basic  # BASICなしで、マシン語の作業欄だけを使う

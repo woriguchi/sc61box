@@ -67,7 +67,7 @@ from typing import Any
 from . import paths
 from .i18n import tr
 from .keytype import stored_len
-from .machine import BASE_MODEL, MODELS, ram_span
+from .machine import BASE_MODEL, MODELS, model_title, ram_span
 
 DUMP_EXTS = (".hex", ".dmp")  # 16進ダンプ
 EXTS = (".bas", *DUMP_EXTS)
@@ -244,7 +244,7 @@ class Program:
             return self.title
         if not self.models:
             return tr("programs.addresses_fit_no_model", title=self.title)
-        models = tr("common.katakana_middle_dot").join(f"PC-{m}" for m in self.models)
+        models = tr("common.katakana_middle_dot").join(map(model_title, self.models))
         return tr("programs.title_models", title=self.title, models=models)
 
     @property
